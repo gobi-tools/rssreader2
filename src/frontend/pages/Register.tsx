@@ -4,7 +4,7 @@ type RegisterProps = {
 };
 
 export default function Register({ error }: RegisterProps) {
-  return <>
+  return <main>
     <hgroup>
       <h1>Create account</h1>
       <p>Register with your email and a password</p>
@@ -35,5 +35,5 @@ export default function Register({ error }: RegisterProps) {
 
       <p>Already registered? <a href="/login">Sign in</a></p>
     </article>
-  </>;
+  </main>;
 }
