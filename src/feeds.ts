@@ -293,25 +293,48 @@ export function deleteSubscribedFeed(subscriptionid: string, userId: string) {
 const REFRESH_CONCURRENCY = 5;
 let refreshing = false;
 
+type FeedRow = typeof feed.$inferSelect;
+
+async function runRefresh(feeds: FeedRow[], label: string) {
+  const started = Date.now();
+  const results = [];
+
+  for (let i = 0; i < feeds.length; i += REFRESH_CONCURRENCY) {
+    results.push(...(await Promise.all(feeds.slice(i, i + REFRESH_CONCURRENCY).map(refreshFeed))));
+  }
+
+  const newItems = results.reduce((sum, r) => sum + r.newItems, 0);
+  const errors = results.filter((r) => r.error).length;
+  console.log(`[refresh] ${label}: ${feeds.length} feeds, ${newItems} new items, ${errors} errors in ${Date.now() - started}ms`);
+  return { newItems, errors };
+}
+
 export async function refreshFeeds() {
   if (refreshing) return;
   refreshing = true;
 
   try {
-    const started = Date.now();
-    const feeds = await db.select().from(feed);
-    const results = [];
-
-    for (let i = 0; i < feeds.length; i += REFRESH_CONCURRENCY) {
-      results.push(...(await Promise.all(feeds.slice(i, i + REFRESH_CONCURRENCY).map(refreshFeed))));
-    }
-
-    const newItems = results.reduce((sum, r) => sum + r.newItems, 0);
-    const errors = results.filter((r) => r.error).length;
-    console.log(`[refresh] ${feeds.length} feeds, ${newItems} new items, ${errors} errors in ${Date.now() - started}ms`);
+    await runRefresh(await db.select().from(feed), "all");
   } finally {
     refreshing = false;
   }
+}
+
+// Manual, section-scoped refresh (the button on the section page). No
+// re-entrancy flag: saveFeed inserts with onConflictDoNothing, so overlapping
+// runs are safe, and gating on the hourly job's flag would make the button
+// silently do nothing exactly when it's pressed.
+export async function refreshSectionFeeds(sectionId: string) {
+  const rows = await db
+    .select({ feed })
+    .from(sectionFeed)
+    .innerJoin(subscription, eq(subscription.id, sectionFeed.subscriptionId))
+    .innerJoin(feed, eq(feed.id, subscription.feedId))
+    .where(eq(sectionFeed.sectionId, sectionId));
+
+  // a section may hold several subscriptions pointing at the same feed
+  const feeds = [...new Map(rows.map((r) => [r.feed.id, r.feed])).values()];
+  return runRefresh(feeds, `section ${sectionId}`);
 }
 
 async function refreshFeed(row: typeof feed.$inferSelect) {

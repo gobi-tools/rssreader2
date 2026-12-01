@@ -1,6 +1,6 @@
 import { Context, Hono } from "hono";
 import { requireAuth, type AuthedEnv } from "../middleware/session.js";
-import { listFeeds } from "../feeds.js";
+import { listFeeds, refreshSectionFeeds } from "../feeds.js";
 import r from '../frontend/react-srv.js';
 import AddSection from "../frontend/pages/AddSection.js";
 import { createSection, deleteSection, getSection, SectionError, updateSection } from "../sections.js";
@@ -98,6 +98,13 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
     if (!found) return c.notFound();
     markItemsInSectionAsRead(c.var.user.id, found.id);
     return  c.redirect(`/sections/${found.id}`);
+  })
+  // manual refresh: fetch the section's feeds, then come back with fresh items
+  .post("/:id/refresh", requireAuth, async (c) => {
+    const found = getSection(c.var.user.id, c.req.param("id"));
+    if (!found) return c.notFound();
+    await refreshSectionFeeds(found.id);
+    return c.redirect(`/sections/${found.id}`);
   })
   // the reading view
   .get("/:id", requireAuth, (c) => {

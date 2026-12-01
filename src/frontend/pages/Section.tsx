@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import Nav from "../common/Nav.js";
 import { filterRead, groupByDate } from '../utills/utils.js';
-import { EditIcon, OKIcon, UnreadIcon } from '../common/Icons.js';
+import { EditIcon, OKIcon, RefreshIcon, UnreadIcon } from '../common/Icons.js';
 
 export type SectionProp = {
   id: string;
@@ -43,6 +43,7 @@ export default function Section({ section, items }: SectionProps) {
   }, [items, opened]);
 
   const [showUnread, setShowUnread] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const grouped = groupByDate(items);
   const filtered = filterRead(grouped, showUnread);
@@ -53,13 +54,25 @@ export default function Section({ section, items }: SectionProps) {
     </header>
     <main>
       <section role={'group'}>
-        <div className={'row'}>
+        <div className={'row gap-small'}>
           <div className={'header'}>
             <hgroup>
               <h1>{section.name}</h1>
               <p>{items.length} articles {unread > 0 && <span className={'success'}>({unread} new)</span>}</p>
             </hgroup>
           </div>
+          <form
+            className={'margin-bottom-zero'}
+            method={'post'}
+            action={`/sections/${section.id}/refresh`}
+            onSubmit={() => setRefreshing(true)}>
+            <button
+              className={'button-small'}
+              disabled={refreshing}
+              aria-busy={refreshing}>
+              <RefreshIcon/>
+            </button>
+          </form>
           <button
             onClick={() => setShowUnread(!showUnread)}
             className={`button-small ${showUnread && 'success'}`}>

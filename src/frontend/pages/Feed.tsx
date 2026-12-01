@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import Nav from "../common/Nav.js";
 import { getHostname, groupByDate } from "../utills/utils.js";
-import { EditIcon, OKIcon, TrashIcon } from "../common/Icons.js";
+import { OKIcon, TrashIcon } from "../common/Icons.js";
 
 export type ItemProp = {
   id: string;
@@ -48,7 +48,7 @@ export default function Feed({ feed, items }: FeedProps) {
     </header>
     <main>
       <section role={'group'}>
-        <div className={'row'}>
+        <div className={'row gap-small'}>
           <div className={'header'}>
             <hgroup>
               <h1>{feed.title}</h1>

@@ -15,6 +15,10 @@
   color: var(--color-control);
 }
 
+.gap-small {
+  gap: var(--space-xs);
+}
+
 .read {
   opacity: 65%;
 }
@@ -24,6 +28,10 @@
 }
 
 .header>* {
+  margin-bottom: 0;
+}
+
+.margin-bottom-zero {
   margin-bottom: 0;
 }
 
