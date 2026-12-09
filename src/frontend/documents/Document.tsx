@@ -10,8 +10,8 @@ export default function Document({ children, title }: { children: any; title?: s
       <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"></link>
       <link rel="apple-touch-icon" href="/apple-touch-icon.png"></link>
       <link rel="manifest" href="/res/manifest.webmanifest"></link>
-      {/* <meta name="theme-color" media="(prefers-color-scheme: light)" content="#7554ff" />
-      <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#8364ff" /> */}
+      <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfbfb" />
+      <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2c2933" />
       <meta name="application-name" content="RSS Folio" />
       <meta name="mobile-web-app-capable" content="yes" />
       <meta name="apple-mobile-web-app-capable" content="yes" />
