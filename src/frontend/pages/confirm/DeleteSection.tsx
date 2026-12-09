@@ -1,6 +1,5 @@
 import { useState } from "preact/hooks";
 import Nav from "../../common/Nav.js";
-import { bytes } from "stream/consumers";
 
 export type DeleteSectionProps = {
   sectionId: string;

@@ -42,7 +42,7 @@ Copy files:
 -----------
 
 ```bash
-scp release/rssreader2-<name>.zip your_username@your_hetzner_ip:/path/to/destination/
+scp release/rssreader2-<name>.zip root@116.203.52.35:/root/rssreader2/
 ```
 
 Unzip:

@@ -16,6 +16,14 @@
   --border-radius-control-button: 4px;
   --border-radius-control-input: 4px;
   --border-width-control: 2px 2px 5px 2px;
+
+  --color-text: light-dark(#0c0c0c, #efefef);
+  --color-base: light-dark(#afa9b8, #7d748c);
+  --color-primary: light-dark(#7554ff, #8364ff);
+  --color-secondary: light-dark(#CC54FF, #D164FF);
+  
+  --color-success: #23b157;
+  --color-error: #ef4444;
 }
 
 :is(button, [role=button], input[type=submit], input[type=button]) {

@@ -15,9 +15,13 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 # Build: tsc -> dist/, react-srv bundle -> public/hydrate, res -> public/
+# scripts/ carries sync-icons.mjs (part of `npm run res`); icons/ itself
+# is gitignored and never in the context, so the sync skips in Docker and
+# the committed res/ copies ship instead.
 COPY tsconfig.json ./
 COPY src ./src
 COPY res ./res
+COPY scripts ./scripts
 RUN npm run build \
  && npm prune --omit=dev
 
