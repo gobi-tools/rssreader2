@@ -1,5 +1,8 @@
 import type { MiddlewareHandler } from 'hono';
+import { lt } from 'drizzle-orm';
 import { auth } from '../auth.js';
+import { db } from '../db/index.js';
+import { session as sessionTable } from '../db/auth-schema.js';
 
 /** The `{ session, user }` object better-auth returns for a signed-in request. */
 export type Session = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
@@ -19,12 +22,30 @@ export type AuthedVariables = {
 
 export type AuthedEnv = { Variables: AuthedVariables };
 
+/** Minimum gap between two expired-session sweeps — one DELETE a day. */
+const SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** When the last sweep ran (epoch ms); 0 = never, so the first request after boot clears the backlog. */
+let lastSweepAt = 0;
+
+/**
+ * better-auth rejects expired sessions but never deletes them, so rows
+ * pile up forever. This piggybacks on traffic instead of adding a cron:
+ * at most one DELETE per SWEEP_INTERVAL_MS, and the first request after
+ * boot also purges whatever backlog exists — no migration needed.
+ */
+const sweepExpiredSessions = () => {
+  lastSweepAt = Date.now();
+  db.delete(sessionTable).where(lt(sessionTable.expiresAt, new Date())).run();
+};
+
 /**
  * Resolves the session from the request's cookies once and exposes
  * session/user on the context. Without a cookie better-auth short-circuits
  * before touching the database, so it's cheap on the anonymous path.
  */
 export const session: MiddlewareHandler<AuthEnv> = async (c, next) => {
+  if (Date.now() - lastSweepAt >= SWEEP_INTERVAL_MS) sweepExpiredSessions();
   const current = await auth.api.getSession({ headers: c.req.raw.headers });
   c.set('session', current);
   c.set('user', current?.user ?? null);
