@@ -4,7 +4,6 @@ import { listFeeds, refreshSectionFeeds } from "../feeds.js";
 import r from '../frontend/react-srv.js';
 import AddSection from "../frontend/pages/AddSection.js";
 import { createSection, deleteSection, getSection, SectionError, updateSection } from "../sections.js";
-import { error } from "console";
 import { listSectionItems, markItemsInSectionAsRead } from "../items.js";
 import Section from "../frontend/pages/Section.js";
 import DeleteSection from "../frontend/pages/confirm/DeleteSection.js";
@@ -28,7 +27,7 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
     let created;
     try {
       created = createSection(c.var.user.id, name, checked);
-    } catch (e) {
+    } catch (error) {
       if (!(error instanceof SectionError)) throw error;
       const feeds = await listFeeds(c.var.user.id);
       const props = {

@@ -11,6 +11,7 @@
     "build": "tsc && npm run bundle && npm run res",
     "start": "NODE_ENV=production node --env-file-if-exists=.env dist/server.js",
     "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test 'src/**/*.test.ts'",
     "db:generate": "drizzle-kit generate --config src/db/drizzle.config.ts",
     "db:migrate": "mkdir -p data && drizzle-kit migrate --config src/db/drizzle.config.ts",
     "db:migrate:runtime": "node scripts/migrate.mjs",
