@@ -5,7 +5,11 @@ services:
       context: ./reverse-proxy
       dockerfile: 'Dockerfile'
     ports:
-      - 80:80
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Let's Encrypt material — issued on the server, see SETUP.md.
+      - ./certs:/etc/letsencrypt:ro
     restart: always
     depends_on:
       - app
@@ -18,14 +22,14 @@ services:
     container_name: rssreader2
     restart: unless-stopped
     # No host port mapping — the app is only reachable through the
-    # reverse proxy (nginx on port 80), so it can't be bypassed.
+    # reverse proxy (nginx on 80/443), so it can't be bypassed.
     env_file:
       - .env
     environment:
       NODE_ENV: production
       PORT: "3000"
       DATABASE_URL: /app/data/app.sqlite
-      BETTER_AUTH_URL: http://116.203.52.35
+      BETTER_AUTH_URL: https://app.rssfolio.com
     volumes:
       # Bind mount to the host ./data folder — `docker-compose down -v` will
       # NEVER delete this. Back up this folder to back up your database.

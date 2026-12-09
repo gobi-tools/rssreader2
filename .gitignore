@@ -154,3 +154,6 @@ data
 # release archives
 release
 icons/
+
+# TLS material — issued on the server, never in git
+certs/
