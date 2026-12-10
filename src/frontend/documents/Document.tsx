@@ -17,6 +17,8 @@ export default function Document({ children, title }: { children: any; title?: s
       <meta name="apple-mobile-web-app-capable" content="yes" />
       <meta name="apple-mobile-web-app-status-bar-style" content="default" />
       <meta name="apple-mobile-web-app-title" content="RSS Folio" />
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reddit+Sans:ital,wght@0,200..900;1,200..900&display=swap"></link>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@100..800&display=swap"></link>
       <link rel="stylesheet" href="/res/theme.default.min.css"></link>
       <link rel="stylesheet" href="/res/theme.reader.css"></link>
       <link rel="stylesheet" href="/res/custom.css"></link>
