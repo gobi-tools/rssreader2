@@ -1066,6 +1066,7 @@ nav :is(ul, ol)>div:empty {
 
 menu a,
 nav a {
+  -webkit-tap-highlight-color: transparent;
   align-items: center;
   display: inline-flex;
   gap: var(--space-2xs);

@@ -1,7 +1,7 @@
 {
-  "name": "simple-libs",
+  "name": "rssfolio",
   "version": "0.0.1",
-  "description": "A small, assemble-it-yourself web framework: Hono + Drizzle/SQLite + better-auth + react-srv SSR",
+  "description": "Read your RSS feeds in one place.",
   "type": "module",
   "private": true,
   "scripts": {
