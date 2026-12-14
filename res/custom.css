@@ -84,3 +84,7 @@
     margin-top: var(--space-sm);
   }
 }
+
+#search-bar {
+  margin-top: var(--space-l);
+}

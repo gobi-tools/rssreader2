@@ -112,6 +112,46 @@ export function filterRead<I extends Item>(grouped: GroupingResult<I>[], showUnr
   return result;
 }
 
+// Lowercase, trim and collapse every run of whitespace into a single
+// hyphen, so "machine learning", "Machine-Learning" and "machine  learning"
+// all reduce to the same key on both sides of a comparison.
+export function prepSearchTerm(e: string): string {
+  return e.toLowerCase().trim().replaceAll(/\s+/g, '-');
+}
+
+// Titles are nullable everywhere they're stored, so a missing title
+// matches only the empty term instead of crashing the search.
+export function filterBySearchTerm(term: string, title: string | null): boolean {
+  return prepSearchTerm(title ?? '').includes(prepSearchTerm(term));
+}
+
+type SearchableItem = Item & {
+  title?: string | null;
+  url?: string;
+  feedTitle?: string | null;
+};
+
+// Keep the groups that still hold a match: an item matches on its title
+// (or the URL shown in its place when titleless) or on its feed's title;
+// groups left empty drop out entirely. An empty term keeps everything.
+export function filterGroupsBySearch<I extends SearchableItem>(
+  grouped: GroupingResult<I>[],
+  term: string,
+): GroupingResult<I>[] {
+  const result: GroupingResult<I>[] = [];
+  for (const group of grouped) {
+    const items = group.items.filter(
+      (i) =>
+        filterBySearchTerm(term, i.title ?? i.url ?? null) ||
+        filterBySearchTerm(term, i.feedTitle),
+    );
+    if (items.length > 0) {
+      result.push({ label: group.label, items });
+    }
+  }
+  return result;
+}
+
 // -------------------------------
 // URL
 // -------------------------------

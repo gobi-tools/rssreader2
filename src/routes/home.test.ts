@@ -63,6 +63,8 @@ describe("homeRoutes", () => {
       assert.ok(!html.includes("(0 new)"));
       // A-Z ordering, not insertion order.
       assert.ok(html.indexOf("Daily") < html.indexOf("Tech"));
+      // The client-side search box renders on the page.
+      assert.ok(html.includes('id="search-bar"'), "search bar");
     });
   });
 });

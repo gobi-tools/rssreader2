@@ -345,6 +345,8 @@ describe("sectionsRoutes", () => {
       assert.ok(html.includes("Stale news"));
       assert.ok(html.includes("Tech Feed"), "feed title column");
       assert.match(html, /<span class="read">Stale news<\/span>/);
+      // The client-side search box renders on the page.
+      assert.ok(html.includes('id="search-bar"'), "search bar");
     });
 
     test("an unknown section id is a 404", async () => {

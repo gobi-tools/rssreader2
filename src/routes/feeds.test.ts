@@ -73,6 +73,8 @@ describe("feedsRoutes", () => {
       assert.ok(html.includes("Apple Daily"));
       // The orphan floats above the A-Z title order.
       assert.ok(html.indexOf("Zebra Times") < html.indexOf("Apple Daily"));
+      // The client-side search box renders on the page.
+      assert.ok(html.includes('id="search-bar"'), "search bar");
     });
 
     test("a failing feed shows its last error next to it", async () => {
@@ -164,6 +166,8 @@ describe("feedsRoutes", () => {
       // The page embeds the component source, so match the rendered
       // element rather than the bare phrase.
       assert.ok(!html.includes('<p class="error">Last fetch failed'));
+      // The client-side search box renders on the page.
+      assert.ok(html.includes('id="search-bar"'), "search bar");
     });
 
     test("a failing feed explains itself on its page", async () => {
