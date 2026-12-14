@@ -1,7 +1,7 @@
 import { parseFeed, type AnyFeed } from "feedsmith";
 import { db } from "./db/index.js";
 import { feed, item, itemRead, sectionFeed, subscription } from "./db/feeds-schema.js";
-import { eq, asc, and, sql, desc } from "drizzle-orm";
+import { eq, asc, and, sql, desc, or, isNull, lte } from "drizzle-orm";
 
 // -------------------------------
 // FETCH AND PARSE
@@ -234,6 +234,7 @@ export function listFeeds(userId: string) {
       title: feed.title,
       url: feed.url,
       siteUrl: feed.siteUrl,
+      lastError: feed.lastError,
       isOrphan: isOrphan.mapWith(Boolean),
     })
     .from(subscription)
@@ -250,7 +251,8 @@ export function getSubscribedFeed(subscriptionId: string, userId: string) {
       subscriptionId: subscription.id,
       title: feed.title,
       url: feed.url,
-      siteUrl: feed.siteUrl
+      siteUrl: feed.siteUrl,
+      lastError: feed.lastError,
     })
     .from(subscription)
     .innerJoin(feed, eq(feed.id, subscription.feedId))
@@ -314,7 +316,26 @@ export async function refreshFeeds() {
   refreshing = true;
 
   try {
-    await runRefresh(await db.select().from(feed), "all");
+    // Two rules for the hourly job. Only feeds somebody is still
+    // subscribed to: deleting a subscription leaves the feed row behind,
+    // and re-fetching rows nobody reads is pure noise. And a feed that's
+    // failing is retried at most once a day, so a dead server costs one
+    // line of log a day instead of twenty-four. The manual section
+    // refresh bypasses both — pressing the button means "now".
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const rows = await db
+      .select({ feed })
+      .from(feed)
+      .innerJoin(subscription, eq(subscription.feedId, feed.id))
+      .where(
+        or(
+          isNull(feed.lastError),
+          isNull(feed.lastFetchedAt),
+          lte(feed.lastFetchedAt, cutoff),
+        ),
+      );
+    const feeds = [...new Map(rows.map((r) => [r.feed.id, r.feed])).values()];
+    await runRefresh(feeds, "all");
   } finally {
     refreshing = false;
   }

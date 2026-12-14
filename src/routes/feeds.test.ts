@@ -19,7 +19,7 @@ import {
   signIn,
 } from "./test-fixtures.js";
 import { feedsRoutes } from "./feeds.js";
-import { itemRead, sectionFeed, subscription } from "../db/feeds-schema.js";
+import { feed, itemRead, sectionFeed, subscription } from "../db/feeds-schema.js";
 import type { AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);
@@ -73,6 +73,28 @@ describe("feedsRoutes", () => {
       assert.ok(html.includes("Apple Daily"));
       // The orphan floats above the A-Z title order.
       assert.ok(html.indexOf("Zebra Times") < html.indexOf("Apple Daily"));
+    });
+
+    test("a failing feed shows its last error next to it", async () => {
+      const userId = signIn();
+      const feedId = seedFeed("https://broken.example/rss", "Broken News");
+      seedSubscription(userId, feedId);
+      db.update(feed)
+        .set({ lastError: "The server answered 404 Not Found" })
+        .where(eq(feed.id, feedId))
+        .run();
+
+      const res = await get("/feeds");
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.ok(html.includes("Broken News"));
+      // The rendered badge, not the component source (which the page
+      // embeds for hydration).
+      assert.ok(
+        html.includes(
+          '<small class="error">Last fetch failed: The server answered 404 Not Found</small>',
+        ),
+      );
     });
   });
 
@@ -139,6 +161,28 @@ describe("feedsRoutes", () => {
       // Read items render inside the .read span, unread ones plain.
       assert.match(html, /<span class="read">Stale news<\/span>/);
       assert.ok(!html.includes('<span class="read">Fresh news'));
+      // The page embeds the component source, so match the rendered
+      // element rather than the bare phrase.
+      assert.ok(!html.includes('<p class="error">Last fetch failed'));
+    });
+
+    test("a failing feed explains itself on its page", async () => {
+      const userId = signIn();
+      const feedId = seedFeed("https://flaky.example/rss", "Flaky Feed");
+      const subId = seedSubscription(userId, feedId);
+      db.update(feed)
+        .set({ lastError: "The server answered 410 Gone" })
+        .where(eq(feed.id, feedId))
+        .run();
+
+      const res = await get(`/feeds/subscription/${subId}`);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.ok(
+        html.includes(
+          '<p class="error">Last fetch failed: The server answered 410 Gone</p>',
+        ),
+      );
     });
 
     test("somebody else's subscription is a 404", async () => {

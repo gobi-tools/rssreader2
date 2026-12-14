@@ -42,6 +42,7 @@ export const feedsRoutes = new Hono<AuthedEnv>()
         url: feed.url,
         siteUrl: feed.siteUrl,
         subscriptionId: feed.subscriptionId,
+        lastError: feed.lastError,
       },
       items,
     };

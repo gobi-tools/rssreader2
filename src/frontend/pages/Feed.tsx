@@ -18,6 +18,7 @@ export type FeedProp = {
   url: string;
   siteUrl: string;
   subscriptionId: string;
+  lastError: string | null;
 };
 
 export type FeedProps = {
@@ -54,6 +55,9 @@ export default function Feed({ feed, items }: FeedProps) {
               <h1>{feed.title}</h1>
               <a className={'word-break'} href={feed.siteUrl} target={'_blank'}>{getHostname(feed.url)}</a>
             </hgroup>
+            {feed.lastError && (
+              <p className={'error'}>Last fetch failed: {feed.lastError}</p>
+            )}
           </div>
           <a role={'button'} className={'button-small'} href={`/feeds/subscription/${feed.subscriptionId}/read`}>
             <OKIcon />

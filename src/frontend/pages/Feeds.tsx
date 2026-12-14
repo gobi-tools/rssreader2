@@ -7,6 +7,7 @@ export type FeedItemProp = {
   title: string | null;
   url: string;
   siteUrl: string | null;
+  lastError: string | null;
   isOrphan: boolean;
   subscriptionId: string;
 };
@@ -50,6 +51,12 @@ export default function Feeds({ feeds }: FeedsProps) {
               <span className={'text-light'}>
                 <small>{getHostname(f.url)}</small>
               </span>
+              {f.lastError && (
+                <>
+                  <br />
+                  <small className={'error'}>Last fetch failed: {f.lastError}</small>
+                </>
+              )}
             </p>
           </li>
         ))}
