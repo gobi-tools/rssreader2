@@ -4,7 +4,11 @@ import { db } from './db/index.js';
 import * as schema from './db/auth-schema.js';
 import type { Context } from 'hono';
 
-export const auth = betterAuth({
+/**
+ * The better-auth options, exported so tests can build a rate-limited
+ * twin from the exact same configuration.
+ */
+export const authOptions = {
   baseURL: process.env.BETTER_AUTH_URL ?? `http://localhost:${process.env.PORT ?? 3000}`,
   // better-auth 403s any state-changing request whose Origin isn't
   // trusted; the baseURL's origin counts automatically, everything
@@ -25,18 +29,29 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
-});
+  advanced: {
+    ipAddress: {
+      // Rate-limit keys come from nginx's x-real-ip, which it replaces on
+      // every request — not x-forwarded-for, whose first hop is whatever
+      // the client chose to send (rotating it would reset the bucket).
+      ipAddressHeaders: ["x-real-ip"],
+    },
+  },
+};
+
+export const auth = betterAuth(authOptions);
 
 
 /**
  * Forward a form submission to a better-auth endpoint as a sub-request.
- * Only origin/cookie/user-agent (plus the client IP nginx forwarded)
- * pass through — better-auth owns validation, credential checks, rate
- * limiting (keyed by that IP) and the session cookie.
+ * Only origin/cookie/user-agent (plus nginx's x-real-ip, which is what
+ * better-auth keys rate limits on) pass through — better-auth owns
+ * validation, credential checks, rate limiting (keyed by that IP) and
+ * the session cookie.
  */
 export const authRequest = (c: Context, path: string, payload: unknown): Promise<Response> => {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
-  for (const name of ['origin', 'cookie', 'user-agent', 'x-forwarded-for'] as const) {
+  for (const name of ['origin', 'cookie', 'user-agent', 'x-real-ip'] as const) {
     const value = c.req.header(name);
     if (value) headers[name] = value;
   }

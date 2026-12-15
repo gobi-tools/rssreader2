@@ -12,11 +12,14 @@ import { itemsRoute } from './routes/items.js';
 export const app = new Hono()
   .use('/*', serveStatic({ root: './public' }))
   .on(['POST', 'GET'], '/api/auth/*', (c) => auth.handler(c.req.raw))
-  .use(session).route('/', authRoutes)
-  .use(session).route('/home', homeRoutes)
-  .use(session).route('/profile', profileRoutes)
-  .use(session).route('/feeds', feedsRoutes)
-  .use(session).route('/sections', sectionsRoutes)
-  .use(session).route('/items', itemsRoute);
+  // One registration for every route: each .use(session) copy would run
+  // its own cookie lookup before the request reached its handler.
+  .use(session)
+  .route('/', authRoutes)
+  .route('/home', homeRoutes)
+  .route('/profile', profileRoutes)
+  .route('/feeds', feedsRoutes)
+  .route('/sections', sectionsRoutes)
+  .route('/items', itemsRoute);
 
 export type AppType = typeof app;

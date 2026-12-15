@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { after, describe } from "node:test";
 import { Hono } from "hono";
+import { betterAuth } from "better-auth";
 
 // Import order matters: fixtures point DATABASE_URL at a temp file
 // before anything below (auth -> db) opens it.
@@ -8,6 +9,7 @@ import { cleanup } from "./routes/test-fixtures.js";
 import {
   auth,
   authError,
+  authOptions,
   authRequest,
   parseAuthBody,
   redirectWithCookies,
@@ -65,6 +67,7 @@ describe("auth helpers", () => {
             cookie: "session=abc",
             "user-agent": "node-test",
             "x-forwarded-for": "203.0.113.9",
+            "x-real-ip": "198.51.100.5",
             referer: "http://localhost/login",
             "x-evil": "nope",
           },
@@ -83,10 +86,12 @@ describe("auth helpers", () => {
       assert.equal(captured.headers.get("origin"), "http://localhost");
       assert.equal(captured.headers.get("cookie"), "session=abc");
       assert.equal(captured.headers.get("user-agent"), "node-test");
-      assert.equal(captured.headers.get("x-forwarded-for"), "203.0.113.9");
-      // Everything else is stripped.
+      assert.equal(captured.headers.get("x-real-ip"), "198.51.100.5");
+      // Everything else is stripped — x-forwarded-for in particular, its
+      // first hop is whatever the client chose to send.
       assert.equal(captured.headers.get("referer"), null);
       assert.equal(captured.headers.get("x-evil"), null);
+      assert.equal(captured.headers.get("x-forwarded-for"), null);
       assert.deepEqual(await captured.json(), {
         email: "reader@example.com",
         password: "secret",
@@ -114,6 +119,47 @@ describe("auth helpers", () => {
       assert.equal(captured.headers.get("origin"), null);
       assert.equal(captured.headers.get("cookie"), null);
       assert.equal(captured.headers.get("x-forwarded-for"), null);
+    });
+  });
+
+  describe("rate limiting", () => {
+    test("keys on the real IP even when X-Forwarded-For is forged", async () => {
+      // Production turns rate limiting on by default; the suite runs with
+      // it off, so build a twin from the same options with it enabled.
+      // Sign-in allows three attempts per 10 seconds per IP.
+      const rateLimited = betterAuth({
+        ...authOptions,
+        rateLimit: { enabled: true },
+      });
+      const attempt = (forwardedFor: string, realIp: string) =>
+        rateLimited.handler(
+          new Request(new URL("/api/auth/sign-in/email", authOptions.baseURL), {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              origin: new URL(authOptions.baseURL).origin,
+              "x-forwarded-for": forwardedFor,
+              "x-real-ip": realIp,
+            },
+            body: JSON.stringify({
+              email: "nobody@example.com",
+              password: "wrong",
+            }),
+          }),
+        );
+
+      // Same real IP, a fresh forged X-Forwarded-For on every attempt:
+      // all four must land in the same bucket.
+      for (let i = 0; i < 3; i++) {
+        const res = await attempt(`198.51.100.${i}`, "203.0.113.7");
+        assert.notEqual(res.status, 429, `attempt ${i + 1} must be allowed`);
+      }
+      const blocked = await attempt("198.51.100.99", "203.0.113.7");
+      assert.equal(blocked.status, 429, "the fourth attempt is blocked");
+
+      // A different real IP still has its own bucket.
+      const other = await attempt("198.51.100.1", "203.0.113.8");
+      assert.notEqual(other.status, 429, "another IP is unaffected");
     });
   });
 
