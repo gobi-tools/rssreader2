@@ -15,12 +15,10 @@ type DashboardProps = {
 };
 
 export default function Home({ sections }: DashboardProps) {
-  const [displayed, setDisplayed] = useState(sections);
-
-  const onSearchChanged = (term: string) => {
-    const filtered = sections.filter((s) => filterBySearchTerm(term, s.name));
-    setDisplayed(filtered);
-  }
+  // Derived, not stored: the search term recomputes the list directly
+  // (a filtered snapshot in state went stale whenever `sections` changed).
+  const [searchTerm, setSearchTerm] = useState('');
+  const displayed = sections.filter((s) => filterBySearchTerm(searchTerm, s.name));
 
   return <>
     <header>
@@ -43,7 +41,7 @@ export default function Home({ sections }: DashboardProps) {
             </a>
           </div>
         </div>
-        <SearchBar onSearchChanged={onSearchChanged} />
+        <SearchBar onSearchChanged={setSearchTerm} />
       </section>
 
       <ul className={'main-list'}>

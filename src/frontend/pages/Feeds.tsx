@@ -19,12 +19,10 @@ export type FeedsProps = {
 };
 
 export default function Feeds({ feeds }: FeedsProps) {
-  const [displayed, setDisplayed] = useState(feeds);
-
-  const onSearchChanged = (term: string) => {
-    const filtered = feeds.filter((s) => filterBySearchTerm(term, s.title ?? s.url));
-    setDisplayed(filtered);
-  }
+  // Derived, not stored: the search term recomputes the list directly
+  // (a filtered snapshot in state went stale whenever `feeds` changed).
+  const [searchTerm, setSearchTerm] = useState('');
+  const displayed = feeds.filter((s) => filterBySearchTerm(searchTerm, s.title ?? s.url));
 
   return <>
     <header>
@@ -47,7 +45,7 @@ export default function Feeds({ feeds }: FeedsProps) {
             </a>
           </div>
         </div>
-        <SearchBar onSearchChanged={onSearchChanged} />
+        <SearchBar onSearchChanged={setSearchTerm} />
       </section>
 
       <ul className={'main-list'}>

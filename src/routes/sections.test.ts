@@ -358,6 +358,12 @@ describe("sectionsRoutes", () => {
       assert.ok(html.includes("Stale news"));
       assert.ok(html.includes("Tech Feed"), "feed title column");
       assert.match(html, /<span class="read">Stale news<\/span>/);
+      // Two-column row: the feed-title cell, then the link in its own cell.
+      assert.match(
+        html,
+        /<li class="row disable-mobile padding-bottom"><div class="col-3 text-light ellipsis">Tech Feed<\/div><div><a href="\/items\/[^"]+\/open"/,
+        "item rows keep the feed-title column",
+      );
       // The client-side search box renders on the page.
       assert.ok(html.includes('id="search-bar"'), "search bar");
     });

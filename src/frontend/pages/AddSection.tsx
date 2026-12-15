@@ -1,4 +1,4 @@
-import { useBusy } from "../common/useBusy.js";
+import { useBusy } from "../effects/useBusy.js";
 import Nav from "../common/Nav.js";
 import { getHostname } from "../utills/utils.js";
 import { TrashIcon } from "../common/Icons.js";

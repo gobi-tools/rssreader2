@@ -163,6 +163,13 @@ describe("feedsRoutes", () => {
       // Read items render inside the .read span, unread ones plain.
       assert.match(html, /<span class="read">Stale news<\/span>/);
       assert.ok(!html.includes('<span class="read">Fresh news'));
+      // Single-column row: the bare link, no feed-title cell (that column
+      // belongs to the section view only).
+      assert.match(
+        html,
+        /<li class="row disable-mobile padding-bottom"><a href="\/items\/[^"]+\/open"/,
+        "item rows stay bare on the feed page",
+      );
       // The page embeds the component source, so match the rendered
       // element rather than the bare phrase.
       assert.ok(!html.includes('<p class="error">Last fetch failed'));
