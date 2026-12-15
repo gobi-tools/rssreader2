@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 
-import { filterBySearchTerm, filterGroupsBySearch, getHostname, prepSearchTerm } from "./utils.js";
+import { filterBySearchTerm, filterGroupsBySearch, getHostname, groupByDate, prepSearchTerm } from "./utils.js";
 
 describe("prepSearchTerm", () => {
   test("lowercases", () => {
@@ -146,5 +146,27 @@ describe("getHostname", () => {
 
   test("an unparseable URL comes back untouched", () => {
     assert.equal(getHostname("not a url"), "not a url");
+  });
+});
+
+describe("groupByDate", () => {
+  const item = (date: string, title: string) => ({ date, read: false, title });
+
+  test("items pass through untouched — grouping adds no fields to them", () => {
+    const source = [item("2026-01-01", "Alpha"), item("2026-01-01", "Beta")];
+    const groups = groupByDate(source);
+    assert.deepEqual(groups[0].items, source);
+  });
+
+  test("items from the same day land in one bucket, newest first", () => {
+    const groups = groupByDate([
+      item("2026-01-01T10:00:00Z", "A"),
+      item("2026-01-01T09:00:00Z", "B"),
+    ]);
+    assert.equal(groups.length, 1);
+    assert.deepEqual(
+      groups[0].items.map((i) => i.title),
+      ["A", "B"],
+    );
   });
 });

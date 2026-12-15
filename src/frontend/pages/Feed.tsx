@@ -11,7 +11,6 @@ export type ItemProp = {
   date: string;
   feedTitle: string | null;
   read: boolean;
-  index: number;
 };
 
 export type FeedProp = {
@@ -25,17 +24,6 @@ export type FeedProp = {
 export type FeedProps = {
   feed: FeedProp,
   items: ItemProp[];
-};
-
-export type DetailedItem = {
-  id: string;
-  title: string | null;
-  url: string;
-  date: string;
-  feedTitle: string | null;
-  read: boolean;
-  day: string;
-  year: number;
 };
 
 export default function Feed({ feed, items }: FeedProps) {

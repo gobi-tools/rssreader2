@@ -16,24 +16,12 @@ export type ItemProp = {
   date: string;
   feedTitle: string | null;
   read: boolean;
-  index: number;
 };
 
 export type SectionProps = {
   section: SectionProp;
   items: ItemProp[];
 }
-
-export type DetailedItem = {
-  id: string;
-  title: string | null;
-  url: string;
-  date: string;
-  feedTitle: string | null;
-  read: boolean;
-  day: string;
-  year: number;
-};
 
 export default function Section({ section, items }: SectionProps) {
   const [opened, setOpened] = useState<string[]>([]);

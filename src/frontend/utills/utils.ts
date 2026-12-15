@@ -40,10 +40,9 @@ function buildGroups<I extends Item>(items: I[], from: number, levelIdx: number)
   const buckets: { label: string, start: number, items: I[] }[] = [];
   for (let i = from; i < items.length; i++) {
     const label = groupLabel(new Date(items[i].date), level);
-    const indexed = { ...items[i], index: i };
     const last = buckets.at(-1);
-    if (last?.label === label) last.items.push(indexed);
-    else buckets.push({ label, start: i, items: [indexed] });
+    if (last?.label === label) last.items.push(items[i]);
+    else buckets.push({ label, start: i, items: [items[i]] });
   }
 
   // find the first run of sparse buckets and group everything after one level coarser (and may coarsen again)
