@@ -5,8 +5,7 @@ import r from '../frontend/react-srv.js';
 import Feeds from "../frontend/pages/Feeds.js";
 import AddFeed from "../frontend/pages/AddFeed.js";
 import Feed from "../frontend/pages/Feed.js";
-import DeleteSubsctiption from "../frontend/pages/confirm/DeleteSubscription.js";
-import ReadSubscription from "../frontend/pages/confirm/ReadSubscription.js";
+import Confirm from "../frontend/pages/Confirm.js";
 import { markItemsInSubsctiptionAsRead } from "../items.js";
 
 export const feedsRoutes = new Hono<AuthedEnv>()
@@ -50,7 +49,12 @@ export const feedsRoutes = new Hono<AuthedEnv>()
   })
   .get("/subscription/:subscriptionId/read", requireAuth, (c) => {
     const subscriptionId = c.req.param("subscriptionId");
-    return c.html(r.render(ReadSubscription, { subscriptionId }));
+    return c.html(r.render(Confirm, {
+      active: "feeds",
+      kind: "read",
+      basePath: `/feeds/subscription/${subscriptionId}`,
+      subject: "feed",
+    }));
   })
   .post("/subscription/:subscriptionId/read", requireAuth, (c) => {
     const subscriptionId = c.req.param("subscriptionId");
@@ -61,7 +65,12 @@ export const feedsRoutes = new Hono<AuthedEnv>()
   })
   .get("/subscription/:subscriptionId/delete", requireAuth, (c) => {
     const subscriptionId = c.req.param("subscriptionId");
-    return c.html(r.render(DeleteSubsctiption, { subscriptionId })); 
+    return c.html(r.render(Confirm, {
+      active: "feeds",
+      kind: "delete",
+      basePath: `/feeds/subscription/${subscriptionId}`,
+      subject: "feed",
+    }));
   })
   .post("/subscription/:subscriptionId/delete", requireAuth, (c) => {
     if (!deleteSubscribedFeed(c.req.param("subscriptionId"), c.var.user.id)) return c.notFound();

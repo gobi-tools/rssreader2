@@ -6,8 +6,7 @@ import AddSection from "../frontend/pages/AddSection.js";
 import { createSection, deleteSection, getSection, SectionError, updateSection } from "../sections.js";
 import { listSectionItems, markItemsInSectionAsRead } from "../items.js";
 import Section from "../frontend/pages/Section.js";
-import DeleteSection from "../frontend/pages/confirm/DeleteSection.js";
-import ReadSection from "../frontend/pages/confirm/ReadSection.js";
+import Confirm from "../frontend/pages/Confirm.js";
 
 async function readForm(c: Context) {
   const body = await c.req.parseBody({ all: true });
@@ -82,7 +81,12 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
   })
   .get("/:id/delete", requireAuth, (c) => {
     const sectionId = c.req.param("id");
-    return c.html(r.render(DeleteSection, { sectionId }));
+    return c.html(r.render(Confirm, {
+      active: "home",
+      kind: "delete",
+      basePath: `/sections/${sectionId}`,
+      subject: "section",
+    }));
   })
   .post("/:id/delete", requireAuth, (c) => {
     if (!deleteSection(c.var.user.id, c.req.param("id"))) return c.notFound();
@@ -90,7 +94,12 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
   })
   .get("/:id/read", requireAuth, (c) => {
     const sectionId = c.req.param("id");
-    return c.html(r.render(ReadSection, { sectionId }));
+    return c.html(r.render(Confirm, {
+      active: "home",
+      kind: "read",
+      basePath: `/sections/${sectionId}`,
+      subject: "section",
+    }));
   })
   .post("/:id/read", requireAuth, (c) => {
     const found = getSection(c.var.user.id, c.req.param("id"));

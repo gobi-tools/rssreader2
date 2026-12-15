@@ -243,8 +243,15 @@ describe("sectionsRoutes", () => {
       const res = await get("/sections/anything/delete");
       assert.equal(res.status, 200);
       const html = await res.text();
-      assert.ok(html.includes("Delete?"));
+      assert.ok(html.includes("<h1>Delete?</h1>"));
+      assert.ok(html.includes("Are you sure you want to delete this?"));
       assert.ok(html.includes('action="/sections/anything/delete"'));
+      assert.ok(html.includes('href="/sections/anything"'), "cancel returns");
+      assert.ok(
+        html.includes('class="error" type="submit"'),
+        "delete is the danger-styled button",
+      );
+      assert.ok(html.includes(">Delete</button>"));
     });
   });
 
@@ -276,8 +283,14 @@ describe("sectionsRoutes", () => {
       const res = await get("/sections/anything/read");
       assert.equal(res.status, 200);
       const html = await res.text();
-      assert.ok(html.includes("Read?"));
+      assert.ok(html.includes("<h1>Read?</h1>"));
+      assert.ok(
+        html.includes("Are you sure you want to mark this section as read?"),
+      );
       assert.ok(html.includes('action="/sections/anything/read"'));
+      assert.ok(html.includes('href="/sections/anything"'), "cancel returns");
+      assert.ok(html.includes(">Read all</button>"));
+      assert.ok(!html.includes('class="error"'), "read is not danger-styled");
     });
   });
 

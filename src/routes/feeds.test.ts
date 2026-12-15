@@ -255,7 +255,18 @@ describe("feedsRoutes", () => {
       signIn();
       const res = await get("/feeds/subscription/anything/read");
       assert.equal(res.status, 200);
-      assert.ok((await res.text()).includes("Read?"));
+      const html = await res.text();
+      assert.ok(html.includes("<h1>Read?</h1>"));
+      assert.ok(
+        html.includes("Are you sure you want to mark this feed as read?"),
+      );
+      assert.ok(html.includes('action="/feeds/subscription/anything/read"'));
+      assert.ok(
+        html.includes('href="/feeds/subscription/anything"'),
+        "cancel returns",
+      );
+      assert.ok(html.includes(">Read all</button>"));
+      assert.ok(!html.includes('class="error"'), "read is not danger-styled");
     });
 
     test("POST marks every item read and redirects back", async () => {
@@ -284,7 +295,19 @@ describe("feedsRoutes", () => {
       signIn();
       const res = await get("/feeds/subscription/anything/delete");
       assert.equal(res.status, 200);
-      assert.ok((await res.text()).includes("Delete?"));
+      const html = await res.text();
+      assert.ok(html.includes("<h1>Delete?</h1>"));
+      assert.ok(html.includes("Are you sure you want to delete this?"));
+      assert.ok(html.includes('action="/feeds/subscription/anything/delete"'));
+      assert.ok(
+        html.includes('href="/feeds/subscription/anything"'),
+        "cancel returns",
+      );
+      assert.ok(
+        html.includes('class="error" type="submit"'),
+        "delete is the danger-styled button",
+      );
+      assert.ok(html.includes(">Delete</button>"));
     });
 
     test("POST removes a sectioned subscription and its links", async () => {
