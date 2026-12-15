@@ -6,7 +6,7 @@ import Feeds from "../frontend/pages/Feeds.js";
 import AddFeed from "../frontend/pages/AddFeed.js";
 import Feed from "../frontend/pages/Feed.js";
 import Confirm from "../frontend/pages/Confirm.js";
-import { markItemsInSubsctiptionAsRead, toViewItems } from "../items.js";
+import { markItemsInSubscriptionAsRead, toViewItems } from "../items.js";
 
 export const feedsRoutes = new Hono<AuthedEnv>()
   .get("/", requireAuth, async (c) => {
@@ -45,7 +45,7 @@ export const feedsRoutes = new Hono<AuthedEnv>()
     const subscriptionId = c.req.param("subscriptionId");
     const found = getSubscribedFeed(subscriptionId, c.var.user.id);
     if (!found) return c.notFound();
-    markItemsInSubsctiptionAsRead(c.var.user.id, subscriptionId);
+    markItemsInSubscriptionAsRead(c.var.user.id, subscriptionId);
     return c.redirect(`/feeds/subscription/${subscriptionId}`)
   })
   .get("/subscription/:subscriptionId/delete", requireAuth, (c) => {

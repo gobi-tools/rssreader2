@@ -1,6 +1,6 @@
 import { useBusy } from "../effects/useBusy.js";
 import Nav from "../common/Nav.js";
-import { getHostname } from "../utills/utils.js";
+import { getHostname } from "../utils/utils.js";
 import { TrashIcon } from "../common/Icons.js";
 
 export type SectionFeedProp = {

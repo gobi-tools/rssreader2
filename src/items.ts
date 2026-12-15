@@ -83,7 +83,7 @@ export function markItemsInSectionAsRead(userId: string, sectionId: string) {
   return db.insert(itemRead).select(items).onConflictDoNothing().run().changes;
 }
 
-export function markItemsInSubsctiptionAsRead(userId: string, subscriptionId: string) {
+export function markItemsInSubscriptionAsRead(userId: string, subscriptionId: string) {
   const items = db 
     .select({
       userId: sql<string>`${userId}`.as("user_id"),

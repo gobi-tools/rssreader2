@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import Nav from "../common/Nav.js";
-import { filterGroupsBySearch, filterRead, groupByDate } from '../utills/utils.js';
+import { filterGroupsBySearch, filterRead, groupByDate } from '../utils/utils.js';
 import { EditIcon, OKIcon, RefreshIcon, UnreadIcon } from '../common/Icons.js';
 import SearchBar from '../common/SearchBar.js';
 import ItemGroups from '../common/ItemGroups.js';

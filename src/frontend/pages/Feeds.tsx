@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { PlusIcon } from "../common/Icons.js";
 import Nav from "../common/Nav.js";
-import { filterBySearchTerm, getHostname } from "../utills/utils.js";
+import { filterBySearchTerm, getHostname } from "../utils/utils.js";
 import SearchBar from "../common/SearchBar.js";
 
 export type FeedItemProp = {

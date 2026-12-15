@@ -1,4 +1,4 @@
-import type { GroupingResult } from "../utills/utils.js";
+import type { GroupingResult } from "../utils/utils.js";
 
 export type GroupedItem = {
   id: string;

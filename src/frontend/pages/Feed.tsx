@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import Nav from "../common/Nav.js";
-import { filterBySearchTerm, getHostname, groupByDate } from "../utills/utils.js";
+import { filterBySearchTerm, getHostname, groupByDate } from "../utils/utils.js";
 import { OKIcon, TrashIcon } from "../common/Icons.js";
 import SearchBar from "../common/SearchBar.js";
 import ItemGroups from "../common/ItemGroups.js";
