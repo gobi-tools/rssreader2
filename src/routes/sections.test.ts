@@ -86,6 +86,7 @@ describe("sectionsRoutes", () => {
       const res = await get("/sections/new");
       assert.equal(res.status, 200);
       const html = await res.text();
+      assert.ok(html.includes("<title>New section</title>"));
       assert.ok(html.includes("New section"));
       assert.ok(html.includes('action="/sections"'));
       assert.ok(html.includes("No feeds yet."));
@@ -127,7 +128,9 @@ describe("sectionsRoutes", () => {
       // The redirect target renders the fresh section.
       const page = await get(`/sections/${createdId}`);
       assert.equal(page.status, 200);
-      assert.ok((await page.text()).includes("Tech"));
+      const html = await page.text();
+      assert.ok(html.includes("<title>Tech</title>"));
+      assert.ok(html.includes("Tech"));
     });
 
     test("an empty name is rejected with the form error", async () => {
@@ -170,6 +173,7 @@ describe("sectionsRoutes", () => {
       assert.ok(html.includes(`action="/sections/${sectionId}"`));
       // isEditing gates the delete affordance.
       assert.ok(html.includes(`href="/sections/${sectionId}/delete"`));
+      assert.ok(html.includes("<title>Tech</title>"));
       assert.ok(html.includes('value="Tech"'));
       assert.ok(html.includes(`value="${subId}"`));
     });
@@ -254,6 +258,7 @@ describe("sectionsRoutes", () => {
       const res = await get("/sections/anything/delete");
       assert.equal(res.status, 200);
       const html = await res.text();
+      assert.ok(html.includes("<title>Delete section</title>"));
       assert.ok(html.includes("<h1>Delete?</h1>"));
       assert.ok(html.includes("Are you sure you want to delete this?"));
       assert.ok(html.includes('action="/sections/anything/delete"'));
@@ -294,6 +299,7 @@ describe("sectionsRoutes", () => {
       const res = await get("/sections/anything/read");
       assert.equal(res.status, 200);
       const html = await res.text();
+      assert.ok(html.includes("<title>Mark section as read</title>"));
       assert.ok(html.includes("<h1>Read?</h1>"));
       assert.ok(
         html.includes("Are you sure you want to mark this section as read?"),

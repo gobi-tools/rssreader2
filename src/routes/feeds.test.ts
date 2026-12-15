@@ -67,6 +67,7 @@ describe("feedsRoutes", () => {
       const res = await get("/feeds");
       assert.equal(res.status, 200);
       const html = await res.text();
+      assert.ok(html.includes("<title>Feeds</title>"));
       assert.ok(html.includes("2 Feeds"));
       assert.ok(html.includes("zebra.example"), "hostname rendered");
       assert.ok(html.includes("Zebra Times"));
@@ -106,6 +107,7 @@ describe("feedsRoutes", () => {
       const res = await get("/feeds/new");
       assert.equal(res.status, 200);
       const html = await res.text();
+      assert.ok(html.includes("<title>New feed</title>"));
       assert.ok(html.includes("New feed"));
       assert.ok(html.includes('action="/feeds"'));
     });
@@ -157,6 +159,7 @@ describe("feedsRoutes", () => {
       const res = await get(`/feeds/subscription/${subId}`);
       assert.equal(res.status, 200);
       const html = await res.text();
+      assert.ok(html.includes("<title>Daily Digest</title>"));
       assert.ok(html.includes("Daily Digest"));
       assert.ok(html.includes("Fresh news"));
       assert.ok(html.includes("Stale news"));
@@ -263,6 +266,7 @@ describe("feedsRoutes", () => {
       const res = await get("/feeds/subscription/anything/read");
       assert.equal(res.status, 200);
       const html = await res.text();
+      assert.ok(html.includes("<title>Mark feed as read</title>"));
       assert.ok(html.includes("<h1>Read?</h1>"));
       assert.ok(
         html.includes("Are you sure you want to mark this feed as read?"),
@@ -303,6 +307,7 @@ describe("feedsRoutes", () => {
       const res = await get("/feeds/subscription/anything/delete");
       assert.equal(res.status, 200);
       const html = await res.text();
+      assert.ok(html.includes("<title>Delete feed</title>"));
       assert.ok(html.includes("<h1>Delete?</h1>"));
       assert.ok(html.includes("Are you sure you want to delete this?"));
       assert.ok(html.includes('action="/feeds/subscription/anything/delete"'));

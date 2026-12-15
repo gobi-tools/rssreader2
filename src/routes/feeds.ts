@@ -11,16 +11,16 @@ import { markItemsInSubscriptionAsRead, toViewItems } from "../items.js";
 export const feedsRoutes = new Hono<AuthedEnv>()
   .get("/", requireAuth, async (c) => {
     const feeds = await listFeeds(c.var.user.id);
-    return c.html(r.render(Feeds, { feeds }));
+    return c.html(r.render(Feeds, { title: "Feeds", feeds }));
   })
-  .get("/new", requireAuth, (c) => c.html(r.render(AddFeed, {})))
+  .get("/new", requireAuth, (c) => c.html(r.render(AddFeed, { title: "New feed" })))
   .post('/', requireAuth, async (c) => {
     const { url } = await c.req.parseBody<Record<string, string>>();
     try {
       await subscribe(c.var.user.id, url?.trim() ?? '');
     } catch (error) {
       if (!(error instanceof FeedError)) throw error;
-      return c.html(r.render(AddFeed, { url, formError: error.message }), 422);
+      return c.html(r.render(AddFeed, { title: "New feed", url, formError: error.message }), 422);
     }
     return c.redirect("/feeds");
   })
@@ -30,11 +30,12 @@ export const feedsRoutes = new Hono<AuthedEnv>()
     if (!feed) return c.notFound();
 
     const items = toViewItems(listFeedItems(feed.id, c.var.user.id));
-    return c.html(r.render(Feed, { feed, items }));
+    return c.html(r.render(Feed, { title: feed.title ?? feed.url, feed, items }));
   })
   .get("/subscription/:subscriptionId/read", requireAuth, (c) => {
     const subscriptionId = c.req.param("subscriptionId");
     return c.html(r.render(Confirm, {
+      title: "Mark feed as read",
       active: "feeds",
       kind: "read",
       basePath: `/feeds/subscription/${subscriptionId}`,
@@ -51,6 +52,7 @@ export const feedsRoutes = new Hono<AuthedEnv>()
   .get("/subscription/:subscriptionId/delete", requireAuth, (c) => {
     const subscriptionId = c.req.param("subscriptionId");
     return c.html(r.render(Confirm, {
+      title: "Delete feed",
       active: "feeds",
       kind: "delete",
       basePath: `/feeds/subscription/${subscriptionId}`,

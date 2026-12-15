@@ -31,6 +31,7 @@ describe("profileRoutes", () => {
       assert.equal(res.status, 200);
       const html = await res.text();
       assert.ok(html.includes(`Welcome, ${userId}@example.com`));
+      assert.ok(html.includes("<title>Profile</title>"));
       assert.ok(html.includes('action="/logout"'));
     });
   });

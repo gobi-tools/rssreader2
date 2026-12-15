@@ -38,7 +38,9 @@ describe("homeRoutes", () => {
       signIn();
       const res = await get("/");
       assert.equal(res.status, 200);
-      assert.ok((await res.text()).includes("0 Newsletters"));
+      const html = await res.text();
+      assert.ok(html.includes("<title>Home</title>"));
+      assert.ok(html.includes("0 Newsletters"));
     });
 
     test("sections render A-Z with their unread counts", async () => {

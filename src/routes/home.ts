@@ -7,5 +7,5 @@ import Home from "../frontend/pages/Home.js";
 export const homeRoutes = new Hono<AuthedEnv>()
   .get('/', requireAuth, async (c) => {
       const sections = await listSections(c.var.user.id);
-      return c.html(r.render(Home, { sections }));
+      return c.html(r.render(Home, { title: "Home", sections }));
   });

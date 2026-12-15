@@ -33,7 +33,7 @@ function addSectionProps(feeds: SectionFeedProp[], id?: string) {
 export const sectionsRoutes = new Hono<AuthedEnv>()
   .get("/new", requireAuth, async (c) => {
     const feeds = await listFeeds(c.var.user.id);
-    return c.html(r.render(AddSection, addSectionProps(feeds)));
+    return c.html(r.render(AddSection, { ...addSectionProps(feeds), title: "New section" }));
   })
   .post("/", requireAuth, async (c) => {
     const { name, checked } = await readForm(c);
@@ -45,6 +45,7 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
       const feeds = await listFeeds(c.var.user.id);
       const props = {
         ...addSectionProps(feeds),
+        title: "New section",
         name,
         checked,
         formError: error.message,
@@ -60,6 +61,7 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
     const feeds = await listFeeds(c.var.user.id);
     const props = {
       ...addSectionProps(feeds, id),
+      title: found.name,
       name: found.name,
       checked: found.checked,
     };
@@ -75,6 +77,7 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
       const feeds = await listFeeds(c.var.user.id);
       const props = {
         ...addSectionProps(feeds, id),
+        title: getSection(c.var.user.id, id)?.name ?? "Edit section",
         name,
         checked,
         formError: error.message,
@@ -86,6 +89,7 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
   .get("/:id/delete", requireAuth, (c) => {
     const sectionId = c.req.param("id");
     return c.html(r.render(Confirm, {
+      title: "Delete section",
       active: "home",
       kind: "delete",
       basePath: `/sections/${sectionId}`,
@@ -99,6 +103,7 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
   .get("/:id/read", requireAuth, (c) => {
     const sectionId = c.req.param("id");
     return c.html(r.render(Confirm, {
+      title: "Mark section as read",
       active: "home",
       kind: "read",
       basePath: `/sections/${sectionId}`,
@@ -123,5 +128,5 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
     const found = getSection(c.var.user.id, c.req.param("id"));
     if (!found) return c.notFound();
     const items = toViewItems(listSectionItems(c.var.user.id, found.id));
-    return c.html(r.render(Section, { section: { id: found.id, name: found.name, unread: found.unread }, items }));
+    return c.html(r.render(Section, { title: found.name, section: { id: found.id, name: found.name, unread: found.unread }, items }));
   });
