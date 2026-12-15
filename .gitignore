@@ -157,3 +157,7 @@ icons/
 
 # TLS material — issued on the server, never in git
 certs/
+
+# Playwright (e2e)
+test-results/
+playwright-report/

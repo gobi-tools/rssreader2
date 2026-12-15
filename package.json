@@ -12,6 +12,8 @@
     "start": "NODE_ENV=production node --env-file-if-exists=.env dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test 'src/**/*.test.ts'",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "db:generate": "drizzle-kit generate --config src/db/drizzle.config.ts",
     "db:migrate": "mkdir -p data && drizzle-kit migrate --config src/db/drizzle.config.ts",
     "db:migrate:runtime": "node scripts/migrate.mjs",
@@ -32,6 +34,7 @@
     "react-srv": "^0.0.82"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^24.19.2",
     "auth": "^1.7.12",
