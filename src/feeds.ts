@@ -217,6 +217,17 @@ export async function subscribe(userId: string, url: string) {
   return row;
 }
 
+// The subscription row both queries expose — listFeeds adds isOrphan on
+// top. Kept in one place so the two projections can't drift apart.
+const subscribedFeedProjection = {
+  id: feed.id,
+  subscriptionId: subscription.id,
+  title: feed.title,
+  url: feed.url,
+  siteUrl: feed.siteUrl,
+  lastError: feed.lastError,
+};
+
 export function listFeeds(userId: string) {
   // true when this subscription sits in no section at all.
   // Column refs are literal text: drizzle drops the table qualifier when
@@ -228,15 +239,7 @@ export function listFeeds(userId: string) {
   )`;
 
   return db
-    .select({
-      id: feed.id,
-      subscriptionId: subscription.id,
-      title: feed.title,
-      url: feed.url,
-      siteUrl: feed.siteUrl,
-      lastError: feed.lastError,
-      isOrphan: isOrphan.mapWith(Boolean),
-    })
+    .select({ ...subscribedFeedProjection, isOrphan: isOrphan.mapWith(Boolean) })
     .from(subscription)
     .innerJoin(feed, eq(feed.id, subscription.feedId))
     .where(eq(subscription.userId, userId))
@@ -246,14 +249,7 @@ export function listFeeds(userId: string) {
 
 export function getSubscribedFeed(subscriptionId: string, userId: string) {
   return db
-    .select({
-      id: feed.id,
-      subscriptionId: subscription.id,
-      title: feed.title,
-      url: feed.url,
-      siteUrl: feed.siteUrl,
-      lastError: feed.lastError,
-    })
+    .select(subscribedFeedProjection)
     .from(subscription)
     .innerJoin(feed, eq(feed.id, subscription.feedId))
     .where(and(eq(subscription.id, subscriptionId), eq(subscription.userId, userId)))

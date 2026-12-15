@@ -2,6 +2,21 @@ import { desc, sql, eq, and, or, lte, isNull } from "drizzle-orm";
 import { feed, item, itemRead, sectionFeed, subscription } from "./db/feeds-schema.js";
 import { db } from "./db/index.js";
 
+/**
+ * Shape raw item rows for the pages: the DB's `readAt` join column becomes
+ * a plain `read` flag and the date becomes the ISO string the views parse.
+ * Both reading routes fed the identical map inline.
+ */
+export function toViewItems<T extends { readAt: Date | null; date: Date }>(
+  rows: T[],
+): (Omit<T, "readAt" | "date"> & { date: string; read: boolean })[] {
+  return rows.map(({ readAt, date, ...rest }) => ({
+    ...rest,
+    date: date.toISOString(),
+    read: readAt !== null,
+  }));
+}
+
 export function listSectionItems(userId: string, sectionId: string, readPerFeed = 10) {
   const date = sql<number>`coalesce(${item.publishedAt}, ${item.createdAt})`;
   // Read items ranked among their own feed's read items; unread lands in a

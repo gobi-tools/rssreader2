@@ -12,7 +12,7 @@ export type SectionFeedProp = {
 };
 
 export type AddSectionProps = {
-  id: string,
+  id?: string; // present only when editing (gates the delete link)
   heading: string;
   action: string;
   name?: string;

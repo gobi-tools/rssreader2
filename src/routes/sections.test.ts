@@ -133,8 +133,12 @@ describe("sectionsRoutes", () => {
     test("an empty name is rejected with the form error", async () => {
       signIn();
       const res = await postForm("/sections", { name: "" });
+      const html = await res.text();
       assert.equal(res.status, 422);
-      assert.ok((await res.text()).includes("Give a section a name"));
+      assert.ok(html.includes("Give a section a name"));
+      // The error re-renders the NEW form.
+      assert.ok(html.includes("New section"));
+      assert.ok(html.includes('action="/sections"'));
     });
 
     test("a duplicate name is rejected with the form error", async () => {
@@ -164,6 +168,8 @@ describe("sectionsRoutes", () => {
       const html = await res.text();
       assert.ok(html.includes("Edit section"));
       assert.ok(html.includes(`action="/sections/${sectionId}"`));
+      // isEditing gates the delete affordance.
+      assert.ok(html.includes(`href="/sections/${sectionId}/delete"`));
       assert.ok(html.includes('value="Tech"'));
       assert.ok(html.includes(`value="${subId}"`));
     });
@@ -214,8 +220,13 @@ describe("sectionsRoutes", () => {
       const { sectionId } = seedSectionWithFeed(userId, "Tech");
 
       const res = await postForm(`/sections/${sectionId}`, { name: "" });
+      const html = await res.text();
       assert.equal(res.status, 422);
-      assert.ok((await res.text()).includes("Give a section a name"));
+      assert.ok(html.includes("Give a section a name"));
+      // The error re-renders the EDIT form, not the new one.
+      assert.ok(html.includes("Edit section"));
+      assert.ok(html.includes(`action="/sections/${sectionId}"`));
+      assert.ok(html.includes(`href="/sections/${sectionId}/delete"`));
       assert.equal(sectionRow(sectionId)?.name, "Tech");
     });
 

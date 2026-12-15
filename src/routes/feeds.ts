@@ -6,7 +6,7 @@ import Feeds from "../frontend/pages/Feeds.js";
 import AddFeed from "../frontend/pages/AddFeed.js";
 import Feed from "../frontend/pages/Feed.js";
 import Confirm from "../frontend/pages/Confirm.js";
-import { markItemsInSubsctiptionAsRead } from "../items.js";
+import { markItemsInSubsctiptionAsRead, toViewItems } from "../items.js";
 
 export const feedsRoutes = new Hono<AuthedEnv>()
   .get("/", requireAuth, async (c) => {
@@ -29,23 +29,8 @@ export const feedsRoutes = new Hono<AuthedEnv>()
     const feed = getSubscribedFeed(subscriptionId, c.var.user.id);
     if (!feed) return c.notFound();
 
-    const feedItems = listFeedItems(feed.id, c.var.user.id);
-    const items = feedItems.map(({ readAt, date, ...i }) => ({
-      ...i,
-      date: date.toISOString(),
-      read: readAt !== null,
-    }));
-    const props = {
-      feed: {
-        title: feed.title,
-        url: feed.url,
-        siteUrl: feed.siteUrl,
-        subscriptionId: feed.subscriptionId,
-        lastError: feed.lastError,
-      },
-      items,
-    };
-    return c.html(r.render(Feed, props));
+    const items = toViewItems(listFeedItems(feed.id, c.var.user.id));
+    return c.html(r.render(Feed, { feed, items }));
   })
   .get("/subscription/:subscriptionId/read", requireAuth, (c) => {
     const subscriptionId = c.req.param("subscriptionId");

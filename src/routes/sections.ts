@@ -2,9 +2,9 @@ import { Context, Hono } from "hono";
 import { requireAuth, type AuthedEnv } from "../middleware/session.js";
 import { listFeeds, refreshSectionFeeds } from "../feeds.js";
 import r from '../frontend/react-srv.js';
-import AddSection from "../frontend/pages/AddSection.js";
+import AddSection, { type SectionFeedProp } from "../frontend/pages/AddSection.js";
 import { createSection, deleteSection, getSection, SectionError, updateSection } from "../sections.js";
-import { listSectionItems, markItemsInSectionAsRead } from "../items.js";
+import { listSectionItems, markItemsInSectionAsRead, toViewItems } from "../items.js";
 import Section from "../frontend/pages/Section.js";
 import Confirm from "../frontend/pages/Confirm.js";
 
@@ -16,10 +16,24 @@ async function readForm(c: Context) {
   }
 }
 
+// The four AddSection renders share one skeleton: heading/action derive
+// from new-vs-edit, and the rest is whatever the route has in hand
+// (prefilled fields on GET, rejected values + formError on a 422).
+function addSectionProps(feeds: SectionFeedProp[], id?: string) {
+  const editing = id !== undefined;
+  return {
+    id,
+    heading: editing ? "Edit section" : "New section",
+    action: editing ? `/sections/${id}` : "/sections",
+    isEditing: editing,
+    feeds,
+  };
+}
+
 export const sectionsRoutes = new Hono<AuthedEnv>()
   .get("/new", requireAuth, async (c) => {
     const feeds = await listFeeds(c.var.user.id);
-    return c.html(r.render(AddSection, { heading: "New section", action: "/sections", feeds }));
+    return c.html(r.render(AddSection, addSectionProps(feeds)));
   })
   .post("/", requireAuth, async (c) => {
     const { name, checked } = await readForm(c);
@@ -30,10 +44,8 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
       if (!(error instanceof SectionError)) throw error;
       const feeds = await listFeeds(c.var.user.id);
       const props = {
-        heading: "New section",
-        action: "/sections",
+        ...addSectionProps(feeds),
         name,
-        feeds,
         checked,
         formError: error.message,
       };
@@ -47,13 +59,9 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
     if (!found) return c.notFound();
     const feeds = await listFeeds(c.var.user.id);
     const props = {
-      id,
-      heading: 'Edit section',
-      action: `/sections/${id}`,
-      isEditing: true,
+      ...addSectionProps(feeds, id),
       name: found.name,
-      feeds,
-      checked: found.checked
+      checked: found.checked,
     };
     return c.html(r.render(AddSection, props));
   })
@@ -66,12 +74,8 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
       if (!(error instanceof SectionError)) throw error;
       const feeds = await listFeeds(c.var.user.id);
       const props = {
-        id,
-        heading: 'Edit section',
-        action: `/sections/${id}`,
-        isEditing: true,
+        ...addSectionProps(feeds, id),
         name,
-        feeds,
         checked,
         formError: error.message,
       };
@@ -118,11 +122,6 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
   .get("/:id", requireAuth, (c) => {
     const found = getSection(c.var.user.id, c.req.param("id"));
     if (!found) return c.notFound();
-    const sectionItems = listSectionItems(c.var.user.id, found.id);
-    const items = sectionItems.map(({ readAt, date, ...i }) => ({
-      ...i,
-      date: date.toISOString(),
-      read: readAt !== null,
-    }));
+    const items = toViewItems(listSectionItems(c.var.user.id, found.id));
     return c.html(r.render(Section, { section: { id: found.id, name: found.name, unread: found.unread }, items }));
   });
