@@ -1,0 +1,1 @@
+import{a as e}from"./chunk-EI7MMDWY.js";import{useEffect as r,useState as a}from"https://esm.sh/preact@11.0.2/hooks";function u(){let[n,s]=a(!1);return r(()=>{let t=e(o=>o.persisted&&s(!1),"reset");return window.addEventListener("pageshow",t),()=>window.removeEventListener("pageshow",t)},[]),[n,s]}e(u,"useBusy");export{u as a};

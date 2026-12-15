@@ -349,6 +349,19 @@ describe("sectionsRoutes", () => {
       assert.ok(html.includes('id="search-bar"'), "search bar");
     });
 
+    test("the unread toggle renders no literal false class", async () => {
+      const userId = signIn();
+      const { sectionId } = seedSectionWithFeed(userId, "Toggle");
+
+      const res = await get(`/sections/${sectionId}`);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      // showUnread starts false — a `${showUnread && 'success'}` template
+      // would ship class="button-small false" to the browser.
+      assert.ok(!html.includes("button-small false"));
+      assert.ok(html.includes('class="button-small"'), "toggle renders plainly");
+    });
+
     test("an unknown section id is a 404", async () => {
       signIn();
       const res = await get("/sections/nope");

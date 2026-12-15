@@ -57,7 +57,7 @@ export async function fetchFeed(
     res = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
     if (res.status === 304) return null;
     if (!res.ok) throw new FeedError(`The server answered ${res.status} ${res.statusText}`);
-    if (Number(res.headers.get("content-lenght")) > MAX_BYTES) throw new FeedError("The feed is too large");
+    if (Number(res.headers.get("content-length")) > MAX_BYTES) throw new FeedError("The feed is too large");
     text = await res.text();
   } catch (error) {
     if (error instanceof FeedError) throw error;
@@ -146,7 +146,7 @@ function normalize(parsed: AnyFeed<string>): Omit<FetchedFeed, 'url' | 'etag' | 
           url: i.url ?? i.external_url,
           title: i.title,
           author: i.authors?.[0]?.name,
-          publishedAt: i.date_modified ?? i.date_modified,
+          publishedAt: i.date_published ?? i.date_modified,
         }))),
       }
     }

@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useBusy } from "../../common/useBusy.js";
 import Nav from "../../common/Nav.js";
 
 export type ReadSectionProps = {
@@ -6,7 +6,7 @@ export type ReadSectionProps = {
 }
 
 export default function ReadSection({ sectionId }: ReadSectionProps) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
   
   return <>
     <header>

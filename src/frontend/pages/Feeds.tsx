@@ -5,7 +5,7 @@ import { filterBySearchTerm, getHostname } from "../utills/utils.js";
 import SearchBar from "../common/SearchBar.js";
 
 export type FeedItemProp = {
-  id: String;
+  id: string;
   title: string | null;
   url: string;
   siteUrl: string | null;

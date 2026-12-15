@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 
-import { filterBySearchTerm, filterGroupsBySearch, prepSearchTerm } from "./utils.js";
+import { filterBySearchTerm, filterGroupsBySearch, getHostname, prepSearchTerm } from "./utils.js";
 
 describe("prepSearchTerm", () => {
   test("lowercases", () => {
@@ -128,5 +128,23 @@ describe("filterGroupsBySearch", () => {
     assert.equal(result.length, 2);
     assert.equal(result[0].items.length, 2);
     assert.equal(result[1].items.length, 1);
+  });
+});
+
+describe("getHostname", () => {
+  test("drops a leading www", () => {
+    assert.equal(getHostname("https://www.example.com/feed"), "example.com");
+  });
+
+  test("strips only the leading www, never one mid-host", () => {
+    assert.equal(
+      getHostname("https://sub.foo.www.example.com"),
+      "sub.foo.www.example.com",
+    );
+    assert.equal(getHostname("https://www.www.example.com"), "www.example.com");
+  });
+
+  test("an unparseable URL comes back untouched", () => {
+    assert.equal(getHostname("not a url"), "not a url");
   });
 });

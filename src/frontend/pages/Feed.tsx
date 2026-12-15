@@ -17,7 +17,7 @@ export type ItemProp = {
 export type FeedProp = {
   title: string;
   url: string;
-  siteUrl: string;
+  siteUrl: string | null;
   subscriptionId: string;
   lastError: string | null;
 };
@@ -61,7 +61,7 @@ export default function Feed({ feed, items }: FeedProps) {
             <div className={'header'}>
               <hgroup>
                 <h1>{feed.title}</h1>
-                <a className={'word-break'} href={feed.siteUrl} target={'_blank'}>{getHostname(feed.url)}</a>
+                <a className={'word-break'} href={feed.siteUrl ?? feed.url} target={'_blank'}>{getHostname(feed.url)}</a>
               </hgroup>
               {feed.lastError && (
                 <p className={'error'}>Last fetch failed: {feed.lastError}</p>
@@ -78,7 +78,7 @@ export default function Feed({ feed, items }: FeedProps) {
         <SearchBar onSearchChanged={onSearchChanged} />
       </section>
 
-      {items.length === 0 && <p>Nothing here yet.</p>}
+      {displayed.length === 0 && <p>Nothing here yet.</p>}
       {grouped.map((group) => (
         <section key={group.label}>
           <h2>{group.label}</h2>

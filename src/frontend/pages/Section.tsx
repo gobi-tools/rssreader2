@@ -83,7 +83,7 @@ export default function Section({ section, items }: SectionProps) {
             </form>
             <button
               onClick={() => setShowUnread(!showUnread)}
-              className={`button-small ${showUnread && 'success'}`}>
+              className={showUnread ? 'button-small success' : 'button-small'}>
               <UnreadIcon />
             </button>
             <a href={`/sections/${section.id}/read`} role={'button'} className={'button-small'}>

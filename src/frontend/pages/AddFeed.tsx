@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useBusy } from "../common/useBusy.js";
 import Nav from "../common/Nav.js";
 
 export type AddFeedProps = {
@@ -7,13 +7,7 @@ export type AddFeedProps = {
 };
 
 export default function AddFeed({ url, formError }: AddFeedProps) {
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const reset = (e: PageTransitionEvent) => e.persisted && setBusy(false);
-    window.addEventListener('pageshow', reset);
-    return () => window.removeEventListener('pageshow', reset);
-  }, []);
+  const [busy, setBusy] = useBusy();
 
   return <>
     <header>

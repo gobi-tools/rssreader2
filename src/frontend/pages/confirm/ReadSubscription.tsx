@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useBusy } from "../../common/useBusy.js";
 import Nav from "../../common/Nav.js";
 
 export type ReadSubscriptionProps = {
@@ -6,7 +6,7 @@ export type ReadSubscriptionProps = {
 }
 
 export default function ReadSubscription({ subscriptionId }: ReadSubscriptionProps) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
 
   return <>
     <header>

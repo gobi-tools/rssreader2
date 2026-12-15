@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useBusy } from "../../common/useBusy.js";
 import Nav from "../../common/Nav.js";
 
 export type DeleteSectionProps = {
@@ -6,7 +6,7 @@ export type DeleteSectionProps = {
 }
 
 export default function DeleteSection({ sectionId }: DeleteSectionProps) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
 
   return <>
     <header>

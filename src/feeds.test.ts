@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test, { after, describe } from "node:test";
+import test, { after, afterEach, describe } from "node:test";
 import { eq } from "drizzle-orm";
 
 // Import order matters: fixtures point DATABASE_URL at a temp file
@@ -11,7 +11,7 @@ import {
   seedSubscription,
   seedUser,
 } from "./routes/test-fixtures.js";
-import { refreshFeeds } from "./feeds.js";
+import { fetchFeed, FeedError, refreshFeeds } from "./feeds.js";
 import { feed } from "./db/feeds-schema.js";
 
 after(cleanup);
@@ -70,5 +70,60 @@ describe("refreshFeeds", () => {
 
     // Attempted again: the retry's own failure replaced the old message.
     assert.equal(lastErrorOf(feedId), "That doesn't look like a URL");
+  });
+});
+
+// --- fetchFeed against a stubbed network ------------------------------
+
+describe("fetchFeed", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  const respondWith = (body: BodyInit, init?: ResponseInit) => {
+    globalThis.fetch = (async () => new Response(body, init)) as typeof fetch;
+  };
+
+  const jsonFeed = (item: object) =>
+    JSON.stringify({
+      version: "https://jsonfeed.org/version/1.1",
+      title: "Example",
+      items: [item],
+    });
+
+  test("a JSON feed item reads date_published, not date_modified", async () => {
+    respondWith(
+      jsonFeed({
+        id: "1",
+        url: "https://example.com/post",
+        title: "Post",
+        date_published: "2026-01-02T03:04:05Z",
+        date_modified: "2026-03-04T05:06:07Z",
+      }),
+    );
+
+    const result = await fetchFeed("https://example.com/feed.json");
+
+    assert.ok(result, "the feed parsed");
+    assert.equal(result.format, "json");
+    assert.equal(
+      result.items[0].publishedAt?.toISOString(),
+      "2026-01-02T03:04:05.000Z",
+      "the publish date wins over the later modification date",
+    );
+  });
+
+  test("an oversized declared content-length is refused up front", async () => {
+    respondWith(jsonFeed({ id: "1", url: "https://example.com/post" }), {
+      headers: { "content-length": "99999999" },
+    });
+
+    await assert.rejects(
+      () => fetchFeed("https://example.com/feed.json"),
+      (error: unknown) =>
+        error instanceof FeedError && error.message === "The feed is too large",
+      "rejected from the header alone, before the body is read",
+    );
   });
 });

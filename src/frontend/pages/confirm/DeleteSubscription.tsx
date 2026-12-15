@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useBusy } from "../../common/useBusy.js";
 import Nav from "../../common/Nav.js";
 
 export type DeleteSubscriptionProps = {
@@ -6,7 +6,7 @@ export type DeleteSubscriptionProps = {
 }
 
 export default function DeleteSubscription({ subscriptionId }: DeleteSubscriptionProps) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
 
   return <>
     <header>

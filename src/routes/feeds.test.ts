@@ -189,6 +189,50 @@ describe("feedsRoutes", () => {
       );
     });
 
+    test("a feed with no site URL still links to something", async () => {
+      const userId = signIn();
+      // seedFeed leaves site_url NULL — the common case for bare /rss URLs.
+      const feedId = seedFeed("https://plain.example/rss", "Plain Feed");
+      const subId = seedSubscription(userId, feedId);
+
+      const res = await get(`/feeds/subscription/${subId}`);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.ok(
+        html.includes('href="https://plain.example/rss"'),
+        "falls back to the feed URL instead of an href-less anchor",
+      );
+    });
+
+    test("the heading links to the site URL when there is one", async () => {
+      const userId = signIn();
+      const feedId = seedFeed("https://withsite.example/rss", "Site Feed");
+      db.update(feed)
+        .set({ siteUrl: "https://withsite.example" })
+        .where(eq(feed.id, feedId))
+        .run();
+      const subId = seedSubscription(userId, feedId);
+
+      const res = await get(`/feeds/subscription/${subId}`);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.ok(html.includes('href="https://withsite.example"'));
+    });
+
+    test("a feed with no items says so", async () => {
+      const userId = signIn();
+      const feedId = seedFeed("https://empty.example/rss", "Empty Feed");
+      const subId = seedSubscription(userId, feedId);
+
+      const res = await get(`/feeds/subscription/${subId}`);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.ok(
+        html.includes("<p>Nothing here yet.</p>"),
+        "empty state renders (guards the line the search filter shares)",
+      );
+    });
+
     test("somebody else's subscription is a 404", async () => {
       const otherId = seedUser();
       const otherFeed = seedFeed("https://private.example/rss", "Private");

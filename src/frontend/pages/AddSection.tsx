@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useBusy } from "../common/useBusy.js";
 import Nav from "../common/Nav.js";
 import { getHostname } from "../utills/utils.js";
 import { TrashIcon } from "../common/Icons.js";
@@ -33,7 +33,7 @@ export default function AddSection({
   formError
 }: AddSectionProps
 ) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy();
 
   return <>
     <header>

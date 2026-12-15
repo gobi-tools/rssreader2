@@ -158,7 +158,7 @@ export function filterGroupsBySearch<I extends SearchableItem>(
 
 export function getHostname(url: string) {
   try {
-    return new URL(url).hostname.replaceAll('www.', '');
+    return new URL(url).hostname.replace(/^www\./, '');
   } catch (e) {
     return url;
   }
