@@ -6,7 +6,7 @@ import {
   isCreemSubscriptionStatus,
   verifyWebhookSignature,
   type CreemWebhookEvent,
-} from "../payments/index.js";
+} from "@rssfolio/payments";
 import {
   findSubscriptionByCreemSubscriptionId,
   upsertSubscription,

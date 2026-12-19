@@ -5,7 +5,7 @@ import { db } from '../db/index.js';
 import { session as sessionTable } from '../db/auth-schema.js';
 import { billingRowFor } from '../billing/store.js';
 import { refreshSubscription } from '../billing/reconcile.js';
-import { billingState } from '../payments/index.js';
+import { billingState } from "@rssfolio/payments";
 
 /** The `{ session, user }` object better-auth returns for a signed-in request. */
 export type Session = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;

@@ -6,7 +6,7 @@ import {
   listSubscriptions,
   type CreemSubscription,
   type CreemSubscriptionStatus,
-} from "../payments/index.js";
+} from "@rssfolio/payments";
 import { and, eq, isNull, lte, or } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { billingSubscription } from "../db/billing-schema.js";

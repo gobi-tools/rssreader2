@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "rootDir": "src",
     "outDir": "dist",
     "target": "es2024",
     "module": "nodenext",
@@ -28,10 +27,14 @@
       ],
       "react-dom/*": [
         "./node_modules/preact/compat/*"
+      ],
+      "@rssfolio/payments": [
+        "./packages/payments/index.ts"
       ]
     }
   },
   "include": [
-    "src"
+    "src",
+    "packages/payments"
   ]
 }

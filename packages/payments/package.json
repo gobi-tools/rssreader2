@@ -1,0 +1,15 @@
+{
+  "name": "@rssfolio/payments",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Creem billing client and billing policy for RSS Folio.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  }
+}

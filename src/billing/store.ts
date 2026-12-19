@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { user } from "../db/auth-schema.js";
 import { billingSubscription } from "../db/billing-schema.js";
-import { billingBanner, type BillingStatus, type Banner } from "../payments/index.js";
+import { billingBanner, type BillingStatus, type Banner } from "@rssfolio/payments";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const TRIAL_DAYS = 14;

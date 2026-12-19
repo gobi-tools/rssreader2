@@ -1,7 +1,7 @@
 import { useBusy } from "../effects/useBusy.js";
 import Nav from "../common/Nav.js";
 import BillingBanner from "../common/BillingBanner.js";
-import type { Banner } from "../../payments/access.js";
+import type { Banner } from "@rssfolio/payments";
 import { getHostname } from "../utils/utils.js";
 import { TrashIcon } from "../common/Icons.js";
 

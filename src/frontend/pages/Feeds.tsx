@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { PlusIcon } from "../common/Icons.js";
 import Nav from "../common/Nav.js";
 import BillingBanner from "../common/BillingBanner.js";
-import type { Banner } from "../../payments/access.js";
+import type { Banner } from "@rssfolio/payments";
 import { filterBySearchTerm, getHostname } from "../utils/utils.js";
 import SearchBar from "../common/SearchBar.js";
 

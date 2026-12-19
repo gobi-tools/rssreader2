@@ -1,7 +1,7 @@
 import { useBusy } from "../effects/useBusy.js";
 import Nav from "../common/Nav.js";
 import BillingBanner from "../common/BillingBanner.js";
-import type { Banner } from "../../payments/access.js";
+import type { Banner } from "@rssfolio/payments";
 
 export type AddFeedProps = {
   url?: string;

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { BillingStatus } from "../payments/index.js";
+import type { BillingStatus } from "@rssfolio/payments";
 import { user } from "./auth-schema.js";
 
 /**

@@ -4,15 +4,19 @@
   "description": "Read your RSS feeds in one place.",
   "type": "module",
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
     "res": "node scripts/sync-icons.mjs && cp -r res/ public/ && cp res/*.ico res/*.png public/",
     "website": "rm -rf website-dist && mkdir -p website-dist && cp website/index.html website/website.css res/theme.default.min.css res/custom.css res/favicon.ico res/apple-touch-icon.png res/icon-192.png res/icon-512.png website-dist/ && cp -r icons/pwa/. website-dist/",
     "bundle": "rm -rf public && react-srv bundle -f src/frontend/react-srv.config.ts",
-    "build": "tsc && npm run bundle && npm run res",
+    "build": "npm run build:payments && tsc -p tsconfig.build.json && npm run bundle && npm run res",
+    "build:payments": "tsc -p packages/payments",
     "start": "NODE_ENV=production node --env-file-if-exists=.env dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test 'src/**/*.test.ts'",
+    "test": "node --import tsx --test 'src/**/*.test.ts' 'packages/payments/**/*.test.ts'",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "db:generate": "drizzle-kit generate --config src/db/drizzle.config.ts",

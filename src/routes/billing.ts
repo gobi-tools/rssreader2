@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { requireAuth, type AuthedEnv } from "../middleware/session.js";
 import { billingRowFor } from "../billing/store.js";
-import { billingState, createCheckout, createPortalLink } from "../payments/index.js";
+import { billingState, createCheckout, createPortalLink } from "@rssfolio/payments";
 
 /**
  * Billing actions: the two POSTs that hand the user off to Creem

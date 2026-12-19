@@ -14,7 +14,7 @@ import {
   isCreemSubscriptionStatus,
   listSubscriptions,
   verifyWebhookSignature,
-} from "./index.js";
+} from "../index.js";
 
 const sign = (payload: string, secret: string) =>
   createHmac("sha256", secret).update(payload).digest("hex");

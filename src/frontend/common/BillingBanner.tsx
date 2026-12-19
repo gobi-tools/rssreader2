@@ -1,4 +1,4 @@
-import type { Banner } from "../../payments/access.js";
+import type { Banner } from "@rssfolio/payments";
 
 type BillingBannerProps = {
   /** Banner state composed by the route; absent = no banner. */

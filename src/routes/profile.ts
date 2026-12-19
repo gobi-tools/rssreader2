@@ -4,7 +4,7 @@ import Profile, { type BillingView } from "../frontend/pages/Profile.js";
 import { requireAuth, type AuthedEnv } from '../middleware/session.js';
 import { billingRowFor } from "../billing/store.js";
 import { refreshSubscription } from "../billing/reconcile.js";
-import { billingState } from "../payments/index.js";
+import { billingState } from "@rssfolio/payments";
 
 /**
  * The subscription notice and the one relevant billing action for

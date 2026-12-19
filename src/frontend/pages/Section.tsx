@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import Nav from "../common/Nav.js";
 import BillingBanner from "../common/BillingBanner.js";
-import type { Banner } from "../../payments/access.js";
+import type { Banner } from "@rssfolio/payments";
 import { filterGroupsBySearch, filterRead, groupByDate } from '../utils/utils.js';
 import { EditIcon, OKIcon, RefreshIcon, UnreadIcon } from '../common/Icons.js';
 import SearchBar from '../common/SearchBar.js';
