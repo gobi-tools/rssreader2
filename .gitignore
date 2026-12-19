@@ -150,6 +150,7 @@ vite.config.ts.timestamp-*
 
 # don't push .sqlite database
 data
+data-payments
 
 # release archives
 release

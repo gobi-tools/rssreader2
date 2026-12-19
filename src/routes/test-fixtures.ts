@@ -4,12 +4,15 @@ import { cleanup } from "./test-env.js";
 
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
+import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 
 import type { AuthedEnv, Session } from "../middleware/session.js";
 
 import { db } from "../db/index.js";
 import { user } from "../db/auth-schema.js";
+import { billingSubscription } from "../db/billing-schema.js";
+import { createTrialSubscription } from "../billing/store.js";
 import {
   feed,
   item,
@@ -23,7 +26,7 @@ migrate(db, { migrationsFolder: "./drizzle" });
 
 export { cleanup, db };
 
-/** A bare user row — for route tests that sign someone in first. */
+/** A user row plus the trial billing row a fresh signup gets. */
 export function seedUser(): string {
   const userId = `u-${randomUUID()}`;
   db.insert(user)
@@ -34,7 +37,16 @@ export function seedUser(): string {
       updatedAt: new Date(),
     })
     .run();
+  createTrialSubscription(userId);
   return userId;
+}
+
+/** End the user's trial now, leaving the trial row's period end in the past. */
+export function expireTrial(userId: string): void {
+  db.update(billingSubscription)
+    .set({ currentPeriodEnd: new Date(Date.now() - 60_000) })
+    .where(eq(billingSubscription.userId, userId))
+    .run();
 }
 
 // --- signed-in requests for the guarded route trees -------------------

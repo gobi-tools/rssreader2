@@ -1,6 +1,8 @@
 import { useState } from "preact/hooks";
 import { PlusIcon } from "../common/Icons.js";
 import Nav from "../common/Nav.js";
+import BillingBanner from "../common/BillingBanner.js";
+import type { Banner } from "@rssfolio/payments";
 import { filterBySearchTerm, getHostname } from "../utils/utils.js";
 import SearchBar from "../common/SearchBar.js";
 
@@ -16,15 +18,17 @@ export type FeedItemProp = {
 
 export type FeedsProps = {
   feeds: FeedItemProp[]
+  banner?: Banner;
 };
 
-export default function Feeds({ feeds }: FeedsProps) {
+export default function Feeds({ feeds, banner }: FeedsProps) {
   // Derived, not stored: the search term recomputes the list directly
   // (a filtered snapshot in state went stale whenever `feeds` changed).
   const [searchTerm, setSearchTerm] = useState('');
   const displayed = feeds.filter((s) => filterBySearchTerm(searchTerm, s.title ?? s.url));
 
   return <>
+    <BillingBanner banner={banner} />
     <header>
       <Nav active={'feeds'} />
     </header>

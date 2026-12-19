@@ -1,5 +1,7 @@
 import { useBusy } from "../effects/useBusy.js";
 import Nav from "../common/Nav.js";
+import BillingBanner from "../common/BillingBanner.js";
+import type { Banner } from "@rssfolio/payments";
 import { getHostname } from "../utils/utils.js";
 import { TrashIcon } from "../common/Icons.js";
 
@@ -20,6 +22,7 @@ export type AddSectionProps = {
   checked?: string[]; // subscription ids
   isEditing?: boolean; // set when editing
   formError?: string;
+  banner?: Banner;
 };
 
 export default function AddSection({
@@ -30,12 +33,14 @@ export default function AddSection({
   feeds,
   checked,
   isEditing,
-  formError
+  formError,
+  banner,
 }: AddSectionProps
 ) {
   const [busy, setBusy] = useBusy();
 
   return <>
+    <BillingBanner banner={banner} />
     <header>
       <Nav active={'home'} />
     </header>

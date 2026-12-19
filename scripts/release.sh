@@ -44,8 +44,11 @@ PATHS=(
   package.json
   package-lock.json
   tsconfig.json
+  tsconfig.build.json
   .env.example
+  PROD_PAY.md
   src
+  packages
   res
   drizzle
   reverse-proxy

@@ -3,6 +3,9 @@ import { lt } from 'drizzle-orm';
 import { auth } from '../auth.js';
 import { db } from '../db/index.js';
 import { session as sessionTable } from '../db/auth-schema.js';
+import { billingRowFor } from '../billing/store.js';
+import { refreshSubscription } from '../billing/reconcile.js';
+import { billingState } from "@rssfolio/payments";
 
 /** The `{ session, user }` object better-auth returns for a signed-in request. */
 export type Session = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
@@ -56,6 +59,32 @@ export const session: MiddlewareHandler<AuthEnv> = async (c, next) => {
 export const requireAuth: MiddlewareHandler<AuthEnv> = async (c, next) => {
   if (!c.get('session')) {
     return c.redirect('/login', 303);
+  }
+  await next();
+};
+
+/**
+ * Guard: signed-in and allowed — the billing row grants access (a
+ * running trial or a granting Creem status). Lapsed users bounce to
+ * Profile; it and logout stay on plain requireAuth so a lapsed user can
+ * always pay or leave.
+ */
+export const requireActive: MiddlewareHandler<AuthEnv> = async (c, next) => {
+  const user = c.get('user');
+  if (!user) {
+    return c.redirect('/login', 303);
+  }
+  const sub = await refreshSubscription({
+    userId: user.id,
+    email: user.email,
+    row: await billingRowFor(user.id),
+    // A granting Creem row is normally "live" and skipped by the page
+    // pull, so a missed cancellation would never be noticed. Re-check
+    // paid rows once per RECONCILE_STALE_MS before deciding access.
+    paidOnly: true,
+  });
+  if (billingState(sub ?? null).access === 'none') {
+    return c.redirect('/profile', 303);
   }
   await next();
 };

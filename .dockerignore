@@ -3,6 +3,7 @@ node_modules
 dist
 public
 data
+data-payments
 
 # VCS / IDE
 .git

@@ -2,6 +2,7 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { db } from './db/index.js';
 import * as schema from './db/auth-schema.js';
+import { createTrialSubscription } from './billing/store.js';
 import type { Context } from 'hono';
 
 /**
@@ -35,6 +36,17 @@ export const authOptions = {
       // every request — not x-forwarded-for, whose first hop is whatever
       // the client chose to send (rotating it would reset the bucket).
       ipAddressHeaders: ["x-real-ip"],
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        // Every account starts with its single billing row in "trial";
+        // the rest of the app reads billing state from there.
+        after: async (user) => {
+          createTrialSubscription(user.id);
+        },
+      },
     },
   },
 };

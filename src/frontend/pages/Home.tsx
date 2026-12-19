@@ -1,6 +1,8 @@
 import { useState } from "preact/hooks";
 import { PlusIcon } from "../common/Icons.js";
 import Nav from "../common/Nav.js";
+import BillingBanner from "../common/BillingBanner.js";
+import type { Banner } from "@rssfolio/payments";
 import { filterBySearchTerm } from "../utils/utils.js";
 import SearchBar from "../common/SearchBar.js";
 
@@ -12,15 +14,17 @@ type SectionProp = {
 
 type DashboardProps = {
   sections: SectionProp[];
+  banner?: Banner;
 };
 
-export default function Home({ sections }: DashboardProps) {
+export default function Home({ sections, banner }: DashboardProps) {
   // Derived, not stored: the search term recomputes the list directly
   // (a filtered snapshot in state went stale whenever `sections` changed).
   const [searchTerm, setSearchTerm] = useState('');
   const displayed = sections.filter((s) => filterBySearchTerm(searchTerm, s.name));
 
   return <>
+    <BillingBanner banner={banner} />
     <header>
       <Nav active={'home'} />
     </header>

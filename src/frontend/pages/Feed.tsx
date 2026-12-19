@@ -1,5 +1,7 @@
 import { useState } from "preact/hooks";
 import Nav from "../common/Nav.js";
+import BillingBanner from "../common/BillingBanner.js";
+import type { Banner } from "@rssfolio/payments";
 import { filterBySearchTerm, getHostname, groupByDate } from "../utils/utils.js";
 import { OKIcon, TrashIcon } from "../common/Icons.js";
 import SearchBar from "../common/SearchBar.js";
@@ -23,10 +25,11 @@ export type FeedProp = {
 
 export type FeedProps = {
   feed: FeedProp,
-  items: ItemProp[];
+  items: ItemProp[],
+  banner?: Banner;
 };
 
-export default function Feed({ feed, items }: FeedProps) {
+export default function Feed({ feed, items, banner }: FeedProps) {
   const [opened, setOpened] = useState<string[]>([]);
   const open = (id: string) => setOpened((ids) => [...ids, id]);
 
@@ -35,6 +38,7 @@ export default function Feed({ feed, items }: FeedProps) {
   const grouped = groupByDate(displayed);
 
   return <>
+    <BillingBanner banner={banner} />
     <header>
       <Nav active={'feeds'} />
     </header>
