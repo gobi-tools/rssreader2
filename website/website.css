@@ -1,0 +1,38 @@
+.hero h1 {
+  max-width: 15em;
+  margin-bottom: var(--space-m);
+  font-size: clamp(2.25rem, 6.5vw, 3.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.hero .lede {
+  max-width: 36em;
+  margin-bottom: var(--space-l);
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  line-height: 1.6;
+  color: color-mix(in oklch, var(--color-text), var(--color-background) 25%);
+}
+
+hgroup.presentation {
+  gap: var(--space-2xs);
+  border-top: var(--border-width-blocks) solid var(--color-borders);
+  padding-top: var(--space-m);
+}
+
+.cta-button-inverse {
+  background: var(--color-background);
+  border-color: var(--color-background);
+  color: var(--color-primary) !important;
+}
+
+.cta-button-inverse:hover {
+  background: var(--color-base);
+  border-color: var(--color-base);
+  color: var(--color-text);
+}
+
+.small-margin-bottom {
+  margin-bottom: var(--space-xs);
+}

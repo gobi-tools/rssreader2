@@ -161,3 +161,6 @@ certs/
 # Playwright (e2e)
 test-results/
 playwright-report/
+
+# Static marketing site (built by `npm run website`)
+website-dist/
