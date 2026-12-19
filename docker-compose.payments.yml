@@ -1,0 +1,35 @@
+# Local payments-QA stack: app + Creem webhook forwarder in ONE container.
+#
+#   docker compose -f docker-compose.payments.yml up --build
+#
+# Then open http://localhost:3000, log in, visit /profile and pay with
+# a test card. scripts/payments-entrypoint.sh starts `creem listen`
+# inside the container, captures its ephemeral signing secret, and
+# exports it to the app — no second terminal, no hand-copied secrets.
+#
+# Stop the host dev server (`npm run dev`) first: this stack publishes
+# the app on host :3000 like dev does.
+#
+# The database is a throwaway bind mount (./data-payments) so QA never
+# touches dev/prod data; delete that folder to reset. Rebuild after
+# code changes with `docker compose -f docker-compose.payments.yml up --build`.
+# Stop with `docker compose -f docker-compose.payments.yml down`.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: rssreader2:payments
+    container_name: rssreader2-payments
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: /app/data/app.sqlite
+      BETTER_AUTH_URL: http://localhost:3000
+    volumes:
+      - ./data-payments:/app/data
+    command: ["sh", "scripts/payments-entrypoint.sh"]

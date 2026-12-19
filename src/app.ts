@@ -8,6 +8,8 @@ import { feedsRoutes } from './routes/feeds.js';
 import { homeRoutes } from './routes/home.js';
 import { sectionsRoutes } from './routes/sections.js';
 import { itemsRoute } from './routes/items.js';
+import { billingRoutes } from './routes/billing.js';
+import { webhooksApi } from './api/webhooks.js';
 
 export const app = new Hono()
   .use('/*', serveStatic({ root: './public' }))
@@ -18,8 +20,10 @@ export const app = new Hono()
   .route('/', authRoutes)
   .route('/home', homeRoutes)
   .route('/profile', profileRoutes)
+  .route('/', billingRoutes)
   .route('/feeds', feedsRoutes)
   .route('/sections', sectionsRoutes)
-  .route('/items', itemsRoute);
+  .route('/items', itemsRoute)
+  .route('/webhooks', webhooksApi);
 
 export type AppType = typeof app;

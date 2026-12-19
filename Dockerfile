@@ -10,9 +10,14 @@ RUN apt-get update \
 
 WORKDIR /app
 
-# Install dependencies first for better layer caching
+# Install dependencies first for better layer caching.
+# Skip lifecycle scripts: esbuild's install script validates its hardlinked
+# binary by executing it immediately, which can fail with ETXTBSY in some
+# Docker/overlayfs setups. Its platform binary still comes from the optional
+# dependency and works through the JS API; no other dependency in the lockfile
+# needs an install script on Linux.
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 # Build: tsc -> dist/, react-srv bundle -> public/hydrate, res -> public/
 # scripts/ carries sync-icons.mjs (part of `npm run res`); icons/ itself
@@ -23,7 +28,7 @@ COPY src ./src
 COPY res ./res
 COPY scripts ./scripts
 RUN npm run build \
- && npm prune --omit=dev
+ && npm prune --omit=dev --ignore-scripts
 
 ########## Runtime stage ##########
 FROM node:24-bookworm-slim AS runtime

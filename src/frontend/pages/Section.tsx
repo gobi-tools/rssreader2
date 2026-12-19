@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import Nav from "../common/Nav.js";
+import BillingBanner from "../common/BillingBanner.js";
+import type { Banner } from "../../payments/access.js";
 import { filterGroupsBySearch, filterRead, groupByDate } from '../utils/utils.js';
 import { EditIcon, OKIcon, RefreshIcon, UnreadIcon } from '../common/Icons.js';
 import SearchBar from '../common/SearchBar.js';
@@ -22,9 +24,10 @@ export type ItemProp = {
 export type SectionProps = {
   section: SectionProp;
   items: ItemProp[];
+  banner?: Banner;
 }
 
-export default function Section({ section, items }: SectionProps) {
+export default function Section({ section, items, banner }: SectionProps) {
   const [opened, setOpened] = useState<string[]>([]);
   const open = (id: string) => setOpened((ids) => [...ids, id]);
 
@@ -43,6 +46,7 @@ export default function Section({ section, items }: SectionProps) {
   const displayed = filterGroupsBySearch(filtered, searchTerm);
 
   return <>
+    <BillingBanner banner={banner} />
     <header>
       <Nav active={'home'} />
     </header>

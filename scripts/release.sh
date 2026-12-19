@@ -45,6 +45,7 @@ PATHS=(
   package-lock.json
   tsconfig.json
   .env.example
+  PROD_PAY.md
   src
   res
   drizzle

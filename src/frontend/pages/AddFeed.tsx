@@ -1,15 +1,19 @@
 import { useBusy } from "../effects/useBusy.js";
 import Nav from "../common/Nav.js";
+import BillingBanner from "../common/BillingBanner.js";
+import type { Banner } from "../../payments/access.js";
 
 export type AddFeedProps = {
   url?: string;
   formError?: string;
+  banner?: Banner;
 };
 
-export default function AddFeed({ url, formError }: AddFeedProps) {
+export default function AddFeed({ url, formError, banner }: AddFeedProps) {
   const [busy, setBusy] = useBusy();
 
   return <>
+    <BillingBanner banner={banner} />
     <header>
       <Nav active={'feeds'} />
     </header>

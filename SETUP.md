@@ -189,6 +189,16 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
 server issues its own certificate in the step above.
 
 
+Payments:
+---------
+
+Creem billing setup, test-mode key locations, local Docker QA, and the
+one-time production cutover are documented in [PROD_PAY.md](PROD_PAY.md).
+The billing migration (`billing_subscription` table plus trial rows for
+existing accounts) is applied by the same `scripts/migrate.mjs` command
+in "Notes" below.
+
+
 Notes:
 ------
 
