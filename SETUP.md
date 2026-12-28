@@ -212,14 +212,19 @@ Baseline an existing Drizzle database (one time)
 
 Databases created before the Reylo switch must be baselined once, before
 the first start of the new version, so Reylo records the existing schema
-without re-running `init.sql`:
+without re-running `init.sql`. Back up `data/app.sqlite` first, then build
+the new image and run the baseline command. Building explicitly matters:
+`docker compose run` reuses an existing `rssreader2:prod` image, which may
+still be the old image without Reylo.
 
 ```bash
+cp data/app.sqlite data/app.sqlite.bak
+docker compose -f docker-compose.prod.yml build app
 docker compose -f docker-compose.prod.yml run --rm app node_modules/.bin/reylo migrate history push --url sqlite:/app/data/app.sqlite
 ```
 
 The baseline records only `init.sql`. The next app start applies
 `20261228115746_iso_timestamps.sql`, which rebuilds the tables and converts
 all existing epoch-millisecond timestamps to ISO-8601 UTC strings for the
-official Better Auth SQLite adapter. Back up `data/app.sqlite` before
-upgrading; no separate conversion script is needed.
+official Better Auth SQLite adapter. No separate conversion script is
+needed.
