@@ -1,23 +1,21 @@
 import assert from "node:assert/strict";
 import test, { after, afterEach, describe } from "node:test";
-import { eq } from "drizzle-orm";
 
 // Import order matters: fixtures point DATABASE_URL at a temp file
 // before anything below (feeds -> db) opens it.
 import {
   cleanup,
-  db,
+  getFeed,
   seedFeed,
   seedSubscription,
   seedUser,
+  setFeedFailure,
 } from "./routes/test-fixtures.js";
 import { fetchFeed, FeedError, refreshFeeds } from "./feeds.js";
-import { feed } from "./db/feeds-schema.js";
 
 after(cleanup);
 
-const lastErrorOf = (feedId: string) =>
-  db.select().from(feed).where(eq(feed.id, feedId)).get()?.lastError;
+const lastErrorOf = (feedId: string) => getFeed(feedId)?.lastError;
 
 describe("refreshFeeds", () => {
   // Every seeded URL fails URL.canParse inside fetchFeed, before any
@@ -40,13 +38,7 @@ describe("refreshFeeds", () => {
     const userId = seedUser();
     const feedId = seedFeed("not-a-url-recent", "Recent failure");
     seedSubscription(userId, feedId);
-    db.update(feed)
-      .set({
-        lastError: "The server answered 404 Not Found",
-        lastFetchedAt: new Date(),
-      })
-      .where(eq(feed.id, feedId))
-      .run();
+    setFeedFailure(feedId, "The server answered 404 Not Found", new Date());
 
     await refreshFeeds();
 
@@ -58,13 +50,11 @@ describe("refreshFeeds", () => {
     const userId = seedUser();
     const feedId = seedFeed("not-a-url-stale", "Stale failure");
     seedSubscription(userId, feedId);
-    db.update(feed)
-      .set({
-        lastError: "The server answered 404 Not Found",
-        lastFetchedAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
-      })
-      .where(eq(feed.id, feedId))
-      .run();
+    setFeedFailure(
+      feedId,
+      "The server answered 404 Not Found",
+      new Date(Date.now() - 25 * 60 * 60 * 1000),
+    );
 
     await refreshFeeds();
 

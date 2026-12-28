@@ -1,0 +1,3 @@
+# Disposable database migrated from reylo/migrations, used to type-check SQL
+# and build without relying on a developer's live data in data/app.sqlite.
+direct_url: sqlite:./data/schema.sqlite

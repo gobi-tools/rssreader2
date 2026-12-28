@@ -24,7 +24,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { browserName: "chromium" } }],
   webServer: [
     {
-      command: "node scripts/migrate.mjs && node --import tsx src/server.ts",
+      command: "node scripts/migrate.mjs && node --import tsx --import reylo/register src/server.ts",
       url: `http://localhost:${APP_PORT}/login`,
       reuseExistingServer: false,
       timeout: 60_000,

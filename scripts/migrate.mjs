@@ -1,26 +1,30 @@
 /**
- * Applies pending drizzle migrations using production dependencies only
- * (drizzle-kit is a devDependency and is not in the runtime image).
+ * Applies pending Reylo migrations to DATABASE_URL.
+ *
+ * Existing databases created by Drizzle must be baselined once before their
+ * first Reylo migration, running nothing:
+ *   npx reylo migrate history push --url sqlite:./data/app.sqlite
  *
  * Run inside the container:
  *   docker compose -f docker-compose.prod.yml exec app node scripts/migrate.mjs
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { DatabaseSync } from 'node:sqlite';
+import { migrate } from 'reylo';
 
 const url = process.env.DATABASE_URL ?? './data/app.sqlite';
+const filename = url.startsWith('sqlite:') ? url.slice('sqlite:'.length) : url;
 
-fs.mkdirSync(path.dirname(url), { recursive: true });
+if (filename !== ':memory:') {
+  fs.mkdirSync(path.dirname(filename), { recursive: true });
+}
 
-const sqlite = new Database(url);
-sqlite.pragma('journal_mode = WAL');
-sqlite.pragma('foreign_keys = ON');
-
-const db = drizzle(sqlite);
-migrate(db, { migrationsFolder: './drizzle' });
-
-console.log(`[migrate] migrations up to date (${url})`);
-sqlite.close();
+const sqlite = new DatabaseSync(filename);
+try {
+  sqlite.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  await migrate(sqlite);
+  console.log(`[migrate] migrations up to date (${filename})`);
+} finally {
+  sqlite.close();
+}

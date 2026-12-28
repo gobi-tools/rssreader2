@@ -1,8 +1,6 @@
 import { betterAuth } from 'better-auth';
-import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { db } from './db/index.js';
-import * as schema from './db/auth-schema.js';
 import type { Context } from 'hono';
+import { db } from './db/client.js';
 
 /**
  * The better-auth options, exported so tests can build a rate-limited
@@ -22,14 +20,55 @@ export const authOptions = {
     'http://127.0.0.1:3000',
     ...(process.env.TRUSTED_ORIGINS?.split(',').map((s) => s.trim()).filter(Boolean) ?? []),
   ],
-  database: drizzleAdapter(db, {
-    provider: 'sqlite',
-    schema,
-  }),
+  database: db,
+  // Preserve the existing snake_case auth columns from the pre-Reylo schema.
+  user: {
+    fields: {
+      emailVerified: 'email_verified',
+      createdAt: 'created_at',
+      updatedAt: 'updated_at',
+    },
+  },
+  session: {
+    fields: {
+      expiresAt: 'expires_at',
+      createdAt: 'created_at',
+      updatedAt: 'updated_at',
+      ipAddress: 'ip_address',
+      userAgent: 'user_agent',
+      userId: 'user_id',
+    },
+  },
+  account: {
+    fields: {
+      accountId: 'account_id',
+      providerId: 'provider_id',
+      userId: 'user_id',
+      accessToken: 'access_token',
+      refreshToken: 'refresh_token',
+      idToken: 'id_token',
+      accessTokenExpiresAt: 'access_token_expires_at',
+      refreshTokenExpiresAt: 'refresh_token_expires_at',
+      createdAt: 'created_at',
+      updatedAt: 'updated_at',
+    },
+  },
+  verification: {
+    fields: {
+      expiresAt: 'expires_at',
+      createdAt: 'created_at',
+      updatedAt: 'updated_at',
+    },
+  },
   emailAndPassword: {
     enabled: true,
   },
   advanced: {
+    database: {
+      // Reylo owns the schema and runs migrations at startup. Better Auth's
+      // schema check would otherwise run at module import time, before initDb().
+      validateSchema: false,
+    },
     ipAddress: {
       // Rate-limit keys come from nginx's x-real-ip, which it replaces on
       // every request — not x-forwarded-for, whose first hop is whatever

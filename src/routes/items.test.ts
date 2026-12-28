@@ -2,21 +2,19 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { after, describe } from "node:test";
 import { Hono } from "hono";
-import { eq } from "drizzle-orm";
 
 // Import order matters: fixtures point DATABASE_URL at a temp file
 // before anything below (items -> db) opens it.
 import {
   authed,
   cleanup,
-  db,
+  listItemReads,
   seedFeed,
   seedItem,
   seedSubscription,
   signIn,
 } from "./test-fixtures.js";
 import { itemsRoute } from "./items.js";
-import { itemRead } from "../db/feeds-schema.js";
 import type { AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);
@@ -35,8 +33,7 @@ function location(res: Response): string {
   return loc;
 }
 
-const readsOf = (itemId: string) =>
-  db.select().from(itemRead).where(eq(itemRead.itemId, itemId)).all();
+const readsOf = listItemReads;
 
 /** An item behind `userId`'s own subscription. */
 function seedOwnItem(userId: string) {

@@ -1,6 +1,10 @@
-import { desc, sql, eq, and, or, lte, isNull } from "drizzle-orm";
-import { feed, item, itemRead, sectionFeed, subscription } from "./db/feeds-schema.js";
-import { db } from "./db/index.js";
+import { db } from "./db/client.js";
+import { isoToDate, isoToNullableDate } from "./db/mappers.js";
+import getItemForUserQuery from "./db/queries/items/get_item_for_user.sql";
+import insertItemReadQuery from "./db/queries/items/insert_item_read.sql";
+import listSectionItemsQuery from "./db/queries/items/list_section_items.sql";
+import markSectionItemsReadQuery from "./db/queries/items/mark_section_items_read.sql";
+import markSubscriptionItemsReadQuery from "./db/queries/items/mark_subscription_items_read.sql";
 
 /**
  * Shape raw item rows for the pages: the DB's `readAt` join column becomes
@@ -17,81 +21,26 @@ export function toViewItems<T extends { readAt: Date | null; date: Date }>(
   }));
 }
 
-export function listSectionItems(userId: string, sectionId: string, readPerFeed = 10) {
-  const date = sql<number>`coalesce(${item.publishedAt}, ${item.createdAt})`;
-  // Read items ranked among their own feed's read items; unread lands in a
-  // separate partition whose rank is never consulted (it's exempt from caps).
-  const readRank = sql<number>`row_number() over (partition by ${item}.feed_id, ${itemRead.readAt} is not null order by ${date} desc)`.as("read_rank");
-
-  const ranked = db
-    .select({
-      id: item.id,
-      title: item.title,
-      url: item.url,
-      date: date.mapWith(item.publishedAt).as("date"),
-      feedTitle: sql<string | null>`${feed.title}`.as("feed_title"),
-      readAt: itemRead.readAt,
-      readRank,
-    })
-    .from(sectionFeed)
-    .innerJoin(subscription, eq(subscription.id, sectionFeed.subscriptionId))
-    .innerJoin(item, eq(item.feedId, subscription.feedId))
-    .innerJoin(feed, eq(feed.id, item.feedId))
-    .leftJoin(itemRead, and(eq(itemRead.itemId, item.id), eq(itemRead.userId, userId)))
-    .where(eq(sectionFeed.sectionId, sectionId));
-
-  const cte = db.$with("ranked").as(ranked);
-  return db
-    .with(cte)
-    .select({ id: cte.id, title: cte.title, url: cte.url, date: cte.date, feedTitle: cte.feedTitle, readAt: cte.readAt })
-    .from(cte)
-    // Every unread item must be present: Section.tsx derives its count from
-    // this list, so it has to match unreadCount on home (the "62 vs 48" bug
-    // otherwise) and every unread must be reachable to click to zero. Read
-    // history is bounded per feed instead of globally — each feed keeps its
-    // readPerFeed most recent reads, so no feed can starve the others and the
-    // payload grows with feed count (feeds * readPerFeed), never with section
-    // age. Still no date-ordered LIMIT: that's what used to hide older unread.
-    .where(or(isNull(cte.readAt), lte(cte.readRank, readPerFeed)))
-    .orderBy(desc(cte.date))
-    .all();
+export async function listSectionItems(userId: string, sectionId: string, readPerFeed = 10) {
+  const rows = await listSectionItemsQuery.run(db, { userId, sectionId, readPerFeed });
+  return rows.map((row) => ({
+    ...row,
+    date: isoToDate(row.date),
+    readAt: isoToNullableDate(row.readAt),
+  }));
 }
 
-export function openItem(userId: string, itemId: string) {
-  const row = db
-    .select({ url: item.url })
-    .from(item)
-    .innerJoin(subscription, and(eq(subscription.feedId, item.feedId), eq(subscription.userId, userId)))
-    .where(eq(item.id, itemId))
-    .get();
+export async function openItem(userId: string, itemId: string) {
+  const row = await getItemForUserQuery.run(db, { userId, itemId });
   if (!row) return null;
-  db.insert(itemRead).values({ userId, itemId }).onConflictDoNothing().run();
+  await insertItemReadQuery.run(db, { userId, itemId });
   return row.url;
 }
 
-export function markItemsInSectionAsRead(userId: string, sectionId: string) {
-  const items = db 
-    .select({
-      userId: sql<string>`${userId}`.as("user_id"),
-      itemId: item.id,
-      readAt: sql<Date>`${Date.now()}`.as("read_at")
-    })
-    .from(sectionFeed)
-    .innerJoin(subscription, eq(subscription.id, sectionFeed.subscriptionId))
-    .innerJoin(item, eq(item.feedId, subscription.feedId))
-    .where(eq(sectionFeed.sectionId, sectionId));
-  return db.insert(itemRead).select(items).onConflictDoNothing().run().changes;
+export async function markItemsInSectionAsRead(userId: string, sectionId: string) {
+  await markSectionItemsReadQuery.run(db, { userId, sectionId, readAt: new Date().toISOString() });
 }
 
-export function markItemsInSubscriptionAsRead(userId: string, subscriptionId: string) {
-  const items = db 
-    .select({
-      userId: sql<string>`${userId}`.as("user_id"),
-      itemId: item.id,
-      readAt: sql<Date>`${Date.now()}`.as("read_at")
-    })
-    .from(subscription)
-    .innerJoin(item, eq(item.feedId, subscription.feedId))
-    .where(eq(subscription.id, subscriptionId));
-  return db.insert(itemRead).select(items).onConflictDoNothing().run().changes;
+export async function markItemsInSubscriptionAsRead(userId: string, subscriptionId: string) {
+  await markSubscriptionItemsReadQuery.run(db, { userId, subscriptionId, readAt: new Date().toISOString() });
 }
