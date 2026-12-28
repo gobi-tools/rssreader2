@@ -3,6 +3,7 @@ node_modules
 dist
 public
 data
+reylo/.cache
 
 # VCS / IDE
 .git

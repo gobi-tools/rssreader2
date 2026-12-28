@@ -4,11 +4,10 @@ import { cleanup } from "./test-env.js";
 
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 
 import type { AuthedEnv, Session } from "../middleware/session.js";
 
-import { db } from "../db/index.js";
+import { db, initDb } from "../db/index.js";
 import { user } from "../db/auth-schema.js";
 import {
   feed,
@@ -19,7 +18,7 @@ import {
   subscription,
 } from "../db/feeds-schema.js";
 
-migrate(db, { migrationsFolder: "./drizzle" });
+await initDb();
 
 export { cleanup, db };
 

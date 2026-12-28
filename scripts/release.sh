@@ -29,8 +29,9 @@ fi
 # Files/folders the server needs:
 #   - Docker builds happen ON the server (docker compose up --build), so the
 #     full source is required: src/, res/, tsconfig, package manifests.
-#   - drizzle/ holds the migrations, reverse-proxy/ holds the nginx setup,
-#     scripts/ holds the runtime migration runner the image ships.
+#   - reylo/ and .reylo.yaml hold the migrations and schema config,
+#     reverse-proxy/ holds the nginx setup, scripts/ holds the runtime
+#     migration runner the image ships.
 #   - .env carries BETTER_AUTH_URL/SECRET for compose's env_file.
 # Deliberately NOT included (regenerated on the server, or must never ship):
 #   - node_modules, dist, public  (build artifacts)
@@ -44,10 +45,11 @@ PATHS=(
   package.json
   package-lock.json
   tsconfig.json
+  .reylo.yaml
   .env.example
   src
   res
-  drizzle
+  reylo
   reverse-proxy
   scripts
 )

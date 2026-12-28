@@ -15,11 +15,9 @@
     "test": "node --import tsx --test 'src/**/*.test.ts'",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "db:generate": "drizzle-kit generate --config src/db/drizzle.config.ts",
-    "db:migrate": "mkdir -p data && drizzle-kit migrate --config src/db/drizzle.config.ts",
-    "db:migrate:runtime": "node scripts/migrate.mjs",
-    "db:push": "drizzle-kit push --config src/db/drizzle.config.ts",
-    "db:studio": "drizzle-kit studio --config src/db/drizzle.config.ts",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:new": "reylo migrate new",
+    "db:schema": "node scripts/schema-db.mjs",
     "auth:generate": "auth generate --config src/auth.ts --output src/db/schema.ts -y",
     "auth:secret": "auth secret"
   },
@@ -32,14 +30,14 @@
     "hono": "^4.11.9",
     "preact": "^11.0.2",
     "preact-render-to-string": "^6.8.1",
-    "react-srv": "^0.0.82"
+    "react-srv": "^0.0.82",
+    "reylo": "^0.13.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^24.19.2",
     "auth": "^1.7.12",
-    "drizzle-kit": "^0.31.11",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }

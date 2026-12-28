@@ -206,3 +206,10 @@ Notes:
   ```bash
   docker-compose -f docker-compose.prod.yml exec app node scripts/migrate.mjs
   ```
+
+Drizzle to reylo migration
+--------------------------
+
+```bash
+ docker compose -f docker-compose.prod.yml run --rm app node_modules/.bin/reylo migrate history push --url sqlite:/app/data/app.sqlite
+```
