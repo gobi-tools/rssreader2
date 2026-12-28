@@ -3,6 +3,4 @@ dist
 src-tauri/target
 src-tauri/gen
 
-# The root .gitignore ignores every `icons/` directory; Tauri needs these.
-!src-tauri/icons/
-!src-tauri/icons/**
+src-tauri/icons/

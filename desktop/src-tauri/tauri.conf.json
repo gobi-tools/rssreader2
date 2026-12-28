@@ -4,9 +4,9 @@
   "version": "0.0.1",
   "identifier": "com.rssfolio.desktop",
   "build": {
-    "beforeDevCommand": "npm run web:dev",
+    "beforeDevCommand": "npm run icons && npm run web:dev",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm run web:build",
+    "beforeBuildCommand": "npm run icons && npm run web:build",
     "frontendDist": "../dist"
   },
   "app": {

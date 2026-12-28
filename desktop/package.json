@@ -8,7 +8,8 @@
     "build": "CI=true tauri build",
     "web:dev": "vite",
     "web:build": "vite build",
-    "typecheck": "tsc --noEmit --runExternalCode"
+    "typecheck": "tsc --noEmit --runExternalCode",
+    "icons": "npx tauri icon ../res/icon-512.png"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
