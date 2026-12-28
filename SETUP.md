@@ -200,16 +200,20 @@ Notes:
   URL you use to reach the app (e.g. `https://app.rssfolio.com`).
 - Port 443 must be open — check your cloud firewall / `ufw`
   if the domain doesn't load after the first HTTPS deploy.
-- Migrations are not run automatically at startup. After a release that
-  changes the schema, apply them on the server:
+- Pending Reylo migrations are applied automatically when the app starts.
+  To apply them manually (for example on a running container):
 
   ```bash
   docker-compose -f docker-compose.prod.yml exec app node scripts/migrate.mjs
   ```
 
-Drizzle to reylo migration
---------------------------
+Baseline an existing Drizzle database (one time)
+-------------------------------------------------
+
+Databases created before the Reylo switch must be baselined once, before
+the first start of the new version, so Reylo records the existing schema
+without re-running `init.sql`:
 
 ```bash
- docker compose -f docker-compose.prod.yml run --rm app node_modules/.bin/reylo migrate history push --url sqlite:/app/data/app.sqlite
+docker compose -f docker-compose.prod.yml run --rm app node_modules/.bin/reylo migrate history push --url sqlite:/app/data/app.sqlite
 ```

@@ -3,11 +3,6 @@
 ########## Build stage ##########
 FROM node:24-bookworm AS build
 
-# Native toolchain in case better-sqlite3 has to be compiled from source
-RUN apt-get update \
- && apt-get install -y --no-install-recommends python3 make g++ \
- && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /app
 
 # Install dependencies first for better layer caching
@@ -42,7 +37,7 @@ COPY --from=build /app/src ./src
 COPY --from=build /app/reylo ./reylo
 COPY --from=build /app/.reylo.yaml ./.reylo.yaml
 # Manual migration runner: docker compose exec app node scripts/migrate.mjs
-COPY scripts ./scripts
+COPY --from=build /app/scripts/migrate.mjs ./scripts/migrate.mjs
 
 # The sqlite database is expected at /app/data (bind-mounted from the host)
 ENV DATABASE_URL=/app/data/app.sqlite
