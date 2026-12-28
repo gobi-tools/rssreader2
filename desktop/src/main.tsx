@@ -171,7 +171,7 @@ async function start() {
   await invoke("write_log", { message: "start: migrated" });
   await ensureLocalUser();
   await invoke("write_log", { message: "start: local user ensured" });
-  await refreshFeeds(db, httpFetch).catch(async (error) => { await invoke("write_log", { message: `refresh failed: ${String(error)}` }); console.error("initial refresh failed", error); });
+  void refreshFeeds(db, httpFetch).catch(async (error) => { await invoke("write_log", { message: `refresh failed: ${String(error)}` }).catch(() => {}); console.error("initial refresh failed", error); });
   await invoke("write_log", { message: "start: visiting home" });
   await visit("/home", undefined, false);
   await invoke("write_log", { message: "start: done" });
