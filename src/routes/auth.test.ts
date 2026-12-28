@@ -2,13 +2,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { after, describe } from "node:test";
 import { Hono } from "hono";
-import { eq } from "drizzle-orm";
 
 // Import order matters: fixtures point DATABASE_URL at a temp file
 // before anything below (auth -> db) opens it.
-import { authed, cleanup, db, signIn } from "./test-fixtures.js";
+import { authed, cleanup, listUsersByEmail, signIn } from "./test-fixtures.js";
 import { authRoutes } from "./auth.js";
-import { user } from "../db/auth-schema.js";
 import type { AuthEnv, AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);
@@ -49,8 +47,7 @@ async function register(): Promise<string> {
   return email;
 }
 
-const usersWith = (email: string) =>
-  db.select().from(user).where(eq(user.email, email)).all();
+const usersWith = listUsersByEmail;
 
 describe("authRoutes", () => {
   describe("GET /", () => {

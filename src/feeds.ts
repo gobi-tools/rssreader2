@@ -1,7 +1,18 @@
+import { randomUUID } from "node:crypto";
 import { parseFeed, type AnyFeed } from "feedsmith";
-import { db } from "./db/index.js";
-import { feed, item, itemRead, sectionFeed, subscription } from "./db/feeds-schema.js";
-import { eq, asc, and, sql, desc, or, isNull, lte } from "drizzle-orm";
+import { db } from "./db/client.js";
+import { isoToDate, isoToNullableDate } from "./db/mappers.js";
+import deleteSubscribedFeedQuery from "./db/queries/feeds/delete_subscribed_feed.sql";
+import getFeedByUrlQuery from "./db/queries/feeds/get_feed_by_url.sql";
+import getSubscribedFeedQuery from "./db/queries/feeds/get_subscribed_feed.sql";
+import insertItemQuery from "./db/queries/feeds/insert_item.sql";
+import insertSubscriptionQuery from "./db/queries/feeds/insert_subscription.sql";
+import listFeedItemsQuery from "./db/queries/feeds/list_feed_items.sql";
+import listFeedsQuery from "./db/queries/feeds/list_feeds.sql";
+import listRefreshFeedsQuery from "./db/queries/feeds/list_refresh_feeds.sql";
+import listSectionFeedsQuery from "./db/queries/feeds/list_section_feeds.sql";
+import updateFeedRefreshQuery from "./db/queries/feeds/update_feed_refresh.sql";
+import upsertFeedQuery from "./db/queries/feeds/upsert_feed.sql";
 
 // -------------------------------
 // FETCH AND PARSE
@@ -181,106 +192,89 @@ function compact(items: RawItem[]): FeedItem[] {
 // DB OPERATIONS
 // -------------------------------
 
+type RowOf<Q> = Q extends { readonly "~reylo": { readonly element: infer R } } ? R : never;
+
+type FeedSqlRow = RowOf<typeof upsertFeedQuery>;
+
+export type FeedRow = Omit<FeedSqlRow, "lastFetchedAt" | "createdAt"> & {
+  lastFetchedAt: Date | null;
+  createdAt: Date;
+};
+
+function mapFeedRow(row: FeedSqlRow): FeedRow {
+  return {
+    ...row,
+    lastFetchedAt: isoToNullableDate(row.lastFetchedAt),
+    createdAt: isoToDate(row.createdAt),
+  };
+}
+
 export async function saveFeed(fetched: FetchedFeed) {
-  const { items, ...meta } = fetched;
-  const values = { ...meta, lastFetchedAt: new Date(), lastError: null };
-  const [row] = await db
-    .insert(feed)
-    .values(values)
-    .onConflictDoUpdate({ target: feed.url, set: values })
-    .returning();
+  const row = await upsertFeedQuery.run(db, {
+    id: randomUUID(),
+    url: fetched.url,
+    title: fetched.title,
+    siteUrl: fetched.siteUrl,
+    author: fetched.author,
+    etag: fetched.etag,
+    lastModified: fetched.lastModified,
+    lastFetchedAt: new Date().toISOString(),
+  });
 
-  const inserted =
-    items.length > 0
-      ? await db
-        .insert(item)
-        .values(items.map((i) => ({ ...i, feedId: row!.id })))
-        .onConflictDoNothing()
-        .returning({ id: item.id })
-      : [];
+  let newItems = 0;
+  for (const item of fetched.items) {
+    const inserted = await insertItemQuery.run(db, {
+      id: randomUUID(),
+      feedId: row.id,
+      guid: item.guid,
+      url: item.url,
+      title: item.title,
+      author: item.author,
+      publishedAt: item.publishedAt ? item.publishedAt.toISOString() : null,
+    });
+    if (inserted) newItems += 1;
+  }
 
-  return { feed: row, newItems: inserted.length };
+  return { feed: mapFeedRow(row), newItems };
 }
 
 export async function subscribe(userId: string, url: string) {
-  let row = await db.query.feed.findFirst({ where: eq(feed.url, url) });
+  const cached = await getFeedByUrlQuery.run(db, { url });
+  let row = cached ? mapFeedRow(cached) : null;
   row ??= (await saveFeed((await fetchFeed(url))!)).feed;
 
-  const inserted = await db
-    .insert(subscription)
-    .values({ userId, feedId: row!.id })
-    .onConflictDoNothing()
-    .returning();
+  const inserted = await insertSubscriptionQuery.run(db, {
+    id: randomUUID(),
+    userId,
+    feedId: row.id,
+  });
 
-  if (inserted.length === 0) throw new FeedError("You're already subscribed to this feed");
+  if (!inserted) throw new FeedError("You're already subscribed to this feed");
 
   return row;
 }
 
-// The subscription row both queries expose — listFeeds adds isOrphan on
-// top. Kept in one place so the two projections can't drift apart.
-const subscribedFeedProjection = {
-  id: feed.id,
-  subscriptionId: subscription.id,
-  title: feed.title,
-  url: feed.url,
-  siteUrl: feed.siteUrl,
-  lastError: feed.lastError,
-};
-
-export function listFeeds(userId: string) {
-  // true when this subscription sits in no section at all.
-  // Column refs are literal text: drizzle drops the table qualifier when
-  // serializing Column objects inside sql templates, which would leave
-  // `id` ambiguous (subscription and feed both have one).
-  const isOrphan = sql<boolean>`not exists (
-    select 1 from ${sectionFeed} sf
-    where sf.subscription_id = ${subscription}.id
-  )`;
-
-  return db
-    .select({ ...subscribedFeedProjection, isOrphan: isOrphan.mapWith(Boolean) })
-    .from(subscription)
-    .innerJoin(feed, eq(feed.id, subscription.feedId))
-    .where(eq(subscription.userId, userId))
-    // orphans (brand-new, unsectioned feeds) float to the top, then A-Z
-    .orderBy(desc(isOrphan), asc(feed.title));
+export async function listFeeds(userId: string) {
+  const rows = await listFeedsQuery.run(db, { userId });
+  return rows.map((row) => ({ ...row, isOrphan: Boolean(row.isOrphan) }));
 }
 
-export function getSubscribedFeed(subscriptionId: string, userId: string) {
-  return db
-    .select(subscribedFeedProjection)
-    .from(subscription)
-    .innerJoin(feed, eq(feed.id, subscription.feedId))
-    .where(and(eq(subscription.id, subscriptionId), eq(subscription.userId, userId)))
-    .get();
+export async function getSubscribedFeed(subscriptionId: string, userId: string) {
+  return getSubscribedFeedQuery.run(db, { subscriptionId, userId });
 }
 
-
-export function listFeedItems(feedId: string, userId: string, limit = 100) {
-  const date = sql<number>`coalesce(${item.publishedAt}, ${item.createdAt})`;
-  return db
-    .select({
-      id: item.id,
-      title: item.title,
-      url: item.url,
-      date: date.mapWith(item.publishedAt),
-      readAt: itemRead.readAt,
-    })
-    .from(item)
-    .leftJoin(itemRead, and(eq(itemRead.itemId, item.id), eq(itemRead.userId, userId)))
-    .where(eq(item.feedId, feedId))
-    .orderBy(desc(date))
-    .limit(limit)
-    .all();
+export async function listFeedItems(feedId: string, userId: string, limit = 100) {
+  const rows = await listFeedItemsQuery.run(db, { feedId, userId, limit });
+  return rows.map((row) => ({
+    ...row,
+    date: isoToDate(row.date),
+    readAt: isoToNullableDate(row.readAt),
+  }));
 }
 
-export function deleteSubscribedFeed(subscriptionid: string, userId: string) {
-  const { changes } = db 
-    .delete(subscription)
-    .where(and(eq(subscription.id, subscriptionid), eq(subscription.userId, userId)))
-    .run();
-  return changes > 0;
+export async function deleteSubscribedFeed(subscriptionId: string, userId: string) {
+  const row = await deleteSubscribedFeedQuery.run(db, { subscriptionId, userId });
+  return row !== null && row !== undefined;
 }
 
 
@@ -290,8 +284,6 @@ export function deleteSubscribedFeed(subscriptionid: string, userId: string) {
 
 const REFRESH_CONCURRENCY = 5;
 let refreshing = false;
-
-type FeedRow = typeof feed.$inferSelect;
 
 async function runRefresh(feeds: FeedRow[], label: string) {
   const started = Date.now();
@@ -318,19 +310,9 @@ export async function refreshFeeds() {
     // failing is retried at most once a day, so a dead server costs one
     // line of log a day instead of twenty-four. The manual section
     // refresh bypasses both — pressing the button means "now".
-    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const rows = await db
-      .select({ feed })
-      .from(feed)
-      .innerJoin(subscription, eq(subscription.feedId, feed.id))
-      .where(
-        or(
-          isNull(feed.lastError),
-          isNull(feed.lastFetchedAt),
-          lte(feed.lastFetchedAt, cutoff),
-        ),
-      );
-    const feeds = [...new Map(rows.map((r) => [r.feed.id, r.feed])).values()];
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const rows = await listRefreshFeedsQuery.run(db, { cutoff });
+    const feeds = [...new Map(rows.map((row) => [row.id, mapFeedRow(row)])).values()];
     await runRefresh(feeds, "all");
   } finally {
     refreshing = false;
@@ -342,26 +324,22 @@ export async function refreshFeeds() {
 // runs are safe, and gating on the hourly job's flag would make the button
 // silently do nothing exactly when it's pressed.
 export async function refreshSectionFeeds(sectionId: string) {
-  const rows = await db
-    .select({ feed })
-    .from(sectionFeed)
-    .innerJoin(subscription, eq(subscription.id, sectionFeed.subscriptionId))
-    .innerJoin(feed, eq(feed.id, subscription.feedId))
-    .where(eq(sectionFeed.sectionId, sectionId));
+  const rows = await listSectionFeedsQuery.run(db, { sectionId });
 
   // a section may hold several subscriptions pointing at the same feed
-  const feeds = [...new Map(rows.map((r) => [r.feed.id, r.feed])).values()];
+  const feeds = [...new Map(rows.map((row) => [row.id, mapFeedRow(row)])).values()];
   return runRefresh(feeds, `section ${sectionId}`);
 }
 
-async function refreshFeed(row: typeof feed.$inferSelect) {
+async function refreshFeed(row: FeedRow) {
   try {
     const fetched = await fetchFeed(row.url, row);
     if (!fetched) {
-      await db
-        .update(feed)
-        .set({ lastFetchedAt: new Date(), lastError: null })
-        .where(eq(feed.id, row.id));
+      await updateFeedRefreshQuery.run(db, {
+        id: row.id,
+        lastFetchedAt: new Date().toISOString(),
+        lastError: null,
+      });
 
       return { newItems: 0, error: null };
     }
@@ -370,10 +348,11 @@ async function refreshFeed(row: typeof feed.$inferSelect) {
     return { newItems, error: null };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await db
-      .update(feed)
-      .set({ lastFetchedAt: new Date(), lastError: message })
-      .where(eq(feed.id, row.id));
+    await updateFeedRefreshQuery.run(db, {
+      id: row.id,
+      lastFetchedAt: new Date().toISOString(),
+      lastError: message,
+    });
 
     console.error(`[refresh] ${row.url} ${message}`);
 

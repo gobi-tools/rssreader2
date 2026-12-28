@@ -1,133 +1,95 @@
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
-import { item, itemRead, section, sectionFeed, subscription } from "./db/feeds-schema.js";
-import { db } from "./db/index.js";
+import { randomUUID } from "node:crypto";
+import { db, transaction } from "./db/client.js";
+import { isoToDate } from "./db/mappers.js";
+import deleteSectionFeedsQuery from "./db/queries/sections/delete_section_feeds.sql";
+import deleteSectionQuery from "./db/queries/sections/delete_section.sql";
+import findOtherSectionByNameQuery from "./db/queries/sections/find_other_section_by_name.sql";
+import findSectionByNameQuery from "./db/queries/sections/find_section_by_name.sql";
+import getSectionQuery from "./db/queries/sections/get_section.sql";
+import insertSectionFeedQuery from "./db/queries/sections/insert_section_feed.sql";
+import insertSectionQuery from "./db/queries/sections/insert_section.sql";
+import listSectionFeedIdsQuery from "./db/queries/sections/list_section_feed_ids.sql";
+import listSectionsQuery from "./db/queries/sections/list_sections.sql";
+import subscriptionOwnedByUserQuery from "./db/queries/sections/subscription_owned_by_user.sql";
+import updateSectionQuery from "./db/queries/sections/update_section.sql";
 
 export class SectionError extends Error {};
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type RowOf<Q> = Q extends { readonly "~reylo": { readonly element: infer R } } ? R : never;
 
-/**
- * Scalar subquery: unread items for the section of the current FROM row.
- * Unread = no item_read row for this user. All lookups are index seeks
- * (section_feed PK leads with section_id, item_feedId, item_read PK).
- *
- * Column names are written as literal text on purpose: drizzle serializes
- * Column objects interpolated into a sql template WITHOUT their table
- * qualifier ("id" instead of "subscription"."id"), which is ambiguous as
- * soon as several joined tables expose the same column name.
- */
-const unreadCount = (userId: string) => sql<number>`(
-  select count(*)
-  from ${sectionFeed} sf
-  inner join ${subscription} sub on sub.id = sf.subscription_id
-  inner join ${item} i on i.feed_id = sub.feed_id
-  left join ${itemRead} ir on ir.item_id = i.id and ir.user_id = ${userId}
-  where sf.section_id = ${section}.id
-    and sub.user_id = ${userId}
-    and ir.item_id is null
-)`;
+type SectionSqlRow = RowOf<typeof insertSectionQuery>;
 
-export function listSections(userId: string) {
-  return db
-    .select({ id: section.id, name: section.name, unread: unreadCount(userId) })
-    .from(section)
-    .where(eq(section.userId, userId))
-    .orderBy(asc(section.name));
+export type SectionRow = Omit<SectionSqlRow, "createdAt"> & { createdAt: Date };
+
+function mapSectionRow(row: SectionSqlRow): SectionRow {
+  return { ...row, createdAt: isoToDate(row.createdAt) };
 }
 
-export function getSection(userId: string, id: string) {
-  const row = db 
-    .select({
-      id: section.id,
-      userId: section.userId,
-      name: section.name,
-      createdAt: section.createdAt,
-      unread: unreadCount(userId),
-    })
-    .from(section)
-    .where(and(eq(section.id, id), eq(section.userId, userId)))
-    .get();
+export async function listSections(userId: string) {
+  const rows = await listSectionsQuery.run(db, { userId });
+  return rows.map((row) => ({ ...row, unread: Number(row.unread ?? 0) }));
+}
+
+export async function getSection(userId: string, id: string) {
+  const row = await getSectionQuery.run(db, { userId, id });
   if (!row) return null;
 
-  const checked = db 
-    .select({ id: sectionFeed.subscriptionId })
-    .from(sectionFeed)
-    .where(eq(sectionFeed.sectionId, id))
-    .all()
-    .map((r) => r.id);
-  return { ...row, checked };
+  const checked = (await listSectionFeedIdsQuery.run(db, { sectionId: id }))
+    .map((r) => r.subscriptionId);
+  return {
+    id: row.id,
+    userId: row.userId,
+    name: row.name,
+    createdAt: isoToDate(row.createdAt),
+    unread: Number(row.unread ?? 0),
+    checked,
+  };
 }
 
-export function createSection(userId: string, name: string, subscriptionIds: string[]) {
-  return db.transaction((tx) => {
-    name = checkName(tx, userId, name);
-    const row = tx
-      .insert(section)
-      .values({ userId, name })
-      .returning()
-      .get();
-    setFeeds(tx, userId, row.id, subscriptionIds);
-    return row;
+export async function createSection(userId: string, name: string, subscriptionIds: string[]) {
+  return transaction(() => {
+    name = checkName(userId, name);
+    const row = insertSectionQuery.runSync(db, { id: randomUUID(), userId, name });
+    const section = mapSectionRow(row);
+    setFeeds(userId, section.id, subscriptionIds);
+    return section;
   });
 }
 
-export function updateSection(userId: string, id: string, name: string, subscriptionIds: string[]) {
-  return db.transaction((tx) => {
-    name = checkName(tx, userId, name, id);
-    const row = tx 
-      .update(section)
-      .set({ name })
-      .where(and(eq(section.id, id), eq(section.userId, userId)))
-      .returning()
-      .get();
-
+export async function updateSection(userId: string, id: string, name: string, subscriptionIds: string[]) {
+  return transaction(() => {
+    name = checkName(userId, name, id);
+    const row = updateSectionQuery.runSync(db, { userId, id, name });
     if (!row) return null;
-    setFeeds(tx, userId, id, subscriptionIds);
-    return row;
+    const section = mapSectionRow(row);
+    setFeeds(userId, id, subscriptionIds);
+    return section;
   });
 }
 
-export function deleteSection(userId: string, id: string) {
-  const { changes } = db 
-    .delete(section)
-    .where(and(eq(section.id, id), eq(section.userId, userId)))
-    .run();
-  return changes > 0;
+export async function deleteSection(userId: string, id: string) {
+  const row = await deleteSectionQuery.run(db, { userId, id });
+  return row !== null && row !== undefined;
 }
 
-function checkName(tx: Tx, userId: string, name: string, exceptId?: string) {
+function checkName(userId: string, name: string, exceptId?: string) {
   name = name.trim();
   if (!name) throw new SectionError("Give a section a name");
-  const taken = tx
-    .select({ id: section.id })
-    .from(section)
-    .where(and(
-      eq(section.userId, userId),
-      eq(section.name, name),
-      exceptId ? ne(section.id, exceptId) : undefined
-    ))
-    .get();
+  const taken = exceptId
+    ? findOtherSectionByNameQuery.runSync(db, { userId, name, exceptId })
+    : findSectionByNameQuery.runSync(db, { userId, name });
   if (taken) throw new SectionError("You already have a section called that");
   return name;
 }
 
-function setFeeds(tx: Tx, userId: string, sectionId: string, subscriptionIds: string[]) {
-  tx
-    .delete(sectionFeed)
-    .where(eq(sectionFeed.sectionId, sectionId))
-    .run();
-  
-  if (subscriptionIds.length === 0) return;
-  
-  const owned = tx
-    .select({ id: subscription.id })
-    .from(subscription)
-    .where(and(eq(subscription.userId, userId), inArray(subscription.id, subscriptionIds)))
-    .all();
-  if (owned.length) {
-    tx
-      .insert(sectionFeed)
-      .values(owned.map((s) => ({ sectionId, subscriptionId: s.id })))
-      .run();
+function setFeeds(userId: string, sectionId: string, subscriptionIds: string[]) {
+  deleteSectionFeedsQuery.runSync(db, { sectionId });
+
+  const uniqueIds = [...new Set(subscriptionIds)];
+  for (const subscriptionId of uniqueIds) {
+    const owned = subscriptionOwnedByUserQuery.runSync(db, { userId, subscriptionId });
+    if (owned) {
+      insertSectionFeedQuery.runSync(db, { sectionId, subscriptionId });
+    }
   }
 }

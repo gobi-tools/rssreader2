@@ -3,11 +3,6 @@
 ########## Build stage ##########
 FROM node:24-bookworm AS build
 
-# Native toolchain in case better-sqlite3 has to be compiled from source
-RUN apt-get update \
- && apt-get install -y --no-install-recommends python3 make g++ \
- && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /app
 
 # Install dependencies first for better layer caching
@@ -18,8 +13,9 @@ RUN npm ci
 # scripts/ carries sync-icons.mjs (part of `npm run res`); icons/ itself
 # is gitignored and never in the context, so the sync skips in Docker and
 # the committed res/ copies ship instead.
-COPY tsconfig.json ./
+COPY tsconfig.json .reylo.yaml ./
 COPY src ./src
+COPY reylo ./reylo
 COPY res ./res
 COPY scripts ./scripts
 RUN npm run build \
@@ -38,11 +34,10 @@ COPY --from=build /app/public ./public
 # react-srv needs the source tree at runtime: render() searches srcPath to
 # compute the hashed hydration script filenames (e.g. Home.<hash>.js)
 COPY --from=build /app/src ./src
-COPY drizzle ./drizzle
-# Migration runner (drizzle-kit is a devDependency, so the image ships
-# its own runner built on drizzle-orm). Not run automatically — invoke
-# manually: docker compose exec app node scripts/migrate.mjs
-COPY scripts ./scripts
+COPY --from=build /app/reylo ./reylo
+COPY --from=build /app/.reylo.yaml ./.reylo.yaml
+# Manual migration runner: docker compose exec app node scripts/migrate.mjs
+COPY --from=build /app/scripts/migrate.mjs ./scripts/migrate.mjs
 
 # The sqlite database is expected at /app/data (bind-mounted from the host)
 ENV DATABASE_URL=/app/data/app.sqlite
@@ -50,5 +45,5 @@ RUN mkdir -p /app/data
 
 EXPOSE 3000
 
-# Start the server. No automatic migrations — the existing database is used as-is.
-CMD ["node", "dist/server.js"]
+# The server applies pending Reylo migrations before it starts listening.
+CMD ["node", "--import", "reylo/register", "dist/server.js"]

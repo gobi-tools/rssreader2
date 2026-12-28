@@ -1,4 +1,9 @@
 {
+  "contentMappers": [
+    {
+      "package": "reylo"
+    }
+  ],
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",

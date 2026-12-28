@@ -39,7 +39,7 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
     const { name, checked } = await readForm(c);
     let created;
     try {
-      created = createSection(c.var.user.id, name, checked);
+      created = await createSection(c.var.user.id, name, checked);
     } catch (error) {
       if (!(error instanceof SectionError)) throw error;
       const feeds = await listFeeds(c.var.user.id);
@@ -56,7 +56,7 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
   })
   .get("/:id/edit", requireAuth, async (c) => {
     const id = c.req.param("id");
-    const found = getSection(c.var.user.id, id);
+    const found = await getSection(c.var.user.id, id);
     if (!found) return c.notFound();
     const feeds = await listFeeds(c.var.user.id);
     const props = {
@@ -71,13 +71,14 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
     const id = c.req.param("id");
     const { name, checked } = await readForm(c);
     try {
-      if (!updateSection(c.var.user.id, id, name, checked)) return c.notFound();
+      if (!(await updateSection(c.var.user.id, id, name, checked))) return c.notFound();
     } catch (error) {
       if (!(error instanceof SectionError)) throw error;
       const feeds = await listFeeds(c.var.user.id);
+      const found = await getSection(c.var.user.id, id);
       const props = {
         ...addSectionProps(feeds, id),
-        title: getSection(c.var.user.id, id)?.name ?? "Edit section",
+        title: found?.name ?? "Edit section",
         name,
         checked,
         formError: error.message,
@@ -96,8 +97,8 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
       subject: "section",
     }));
   })
-  .post("/:id/delete", requireAuth, (c) => {
-    if (!deleteSection(c.var.user.id, c.req.param("id"))) return c.notFound();
+  .post("/:id/delete", requireAuth, async (c) => {
+    if (!(await deleteSection(c.var.user.id, c.req.param("id")))) return c.notFound();
     return c.redirect("/home");
   })
   .get("/:id/read", requireAuth, (c) => {
@@ -110,23 +111,23 @@ export const sectionsRoutes = new Hono<AuthedEnv>()
       subject: "section",
     }));
   })
-  .post("/:id/read", requireAuth, (c) => {
-    const found = getSection(c.var.user.id, c.req.param("id"));
+  .post("/:id/read", requireAuth, async (c) => {
+    const found = await getSection(c.var.user.id, c.req.param("id"));
     if (!found) return c.notFound();
-    markItemsInSectionAsRead(c.var.user.id, found.id);
+    await markItemsInSectionAsRead(c.var.user.id, found.id);
     return  c.redirect(`/sections/${found.id}`);
   })
   // manual refresh: fetch the section's feeds, then come back with fresh items
   .post("/:id/refresh", requireAuth, async (c) => {
-    const found = getSection(c.var.user.id, c.req.param("id"));
+    const found = await getSection(c.var.user.id, c.req.param("id"));
     if (!found) return c.notFound();
     await refreshSectionFeeds(found.id);
     return c.redirect(`/sections/${found.id}`);
   })
   // the reading view
-  .get("/:id", requireAuth, (c) => {
-    const found = getSection(c.var.user.id, c.req.param("id"));
+  .get("/:id", requireAuth, async (c) => {
+    const found = await getSection(c.var.user.id, c.req.param("id"));
     if (!found) return c.notFound();
-    const items = toViewItems(listSectionItems(c.var.user.id, found.id));
+    const items = toViewItems(await listSectionItems(c.var.user.id, found.id));
     return c.html(r.render(Section, { title: found.name, section: { id: found.id, name: found.name, unread: found.unread }, items }));
   });
