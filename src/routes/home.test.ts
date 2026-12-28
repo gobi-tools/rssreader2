@@ -14,7 +14,7 @@ import {
   seedSubscription,
   signIn,
 } from "./test-fixtures.js";
-import { homeRoutes } from "./home.js";
+import { homeRoutes } from "./web.js";
 import type { AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);

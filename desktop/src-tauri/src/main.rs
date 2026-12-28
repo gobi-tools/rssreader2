@@ -132,6 +132,7 @@ fn db_run(db: State<Db>, statements: Vec<Statement>) -> Result<Vec<Rows>, String
 /// Runs the migrations this database has not seen yet, in one transaction.
 #[tauri::command(async)]
 fn db_migrate(db: State<Db>, migrations: Vec<Migration>) -> Result<Vec<String>, String> {
+    let _ = std::fs::write("/tmp/opencode/tauri-migrate.log", format!("called with {} migrations\n", migrations.len()));
     let mut conn = db.0.lock().map_err(|e| e.to_string())?;
     let tx = conn.transaction().map_err(d1_error)?;
     tx.execute_batch("create table if not exists _migrations (name text primary key) strict")
@@ -146,11 +147,12 @@ fn db_migrate(db: State<Db>, migrations: Vec<Migration>) -> Result<Vec<String>, 
             .map_err(d1_error)?;
         if new == 1 {
             tx.execute_batch(&m.sql)
-                .map_err(|e| format!("{}: {}", m.name, d1_error(e)))?;
+                .map_err(|e| { eprintln!("db_migrate {} failed: {}", m.name, e); format!("{}: {}", m.name, d1_error(e)) })?;
             ran.push(m.name);
         }
     }
-    tx.commit().map_err(d1_error)?;
+    tx.commit().map_err(|e| { eprintln!("db_migrate commit error: {e}"); d1_error(e) })?;
+    eprintln!("db_migrate done: {:?}", ran);
     Ok(ran)
 }
 
@@ -212,7 +214,46 @@ async fn http_fetch(
     })
 }
 
+/// Opens an http(s) URL in the user's default browser.
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        return Err("only http(s) URLs can be opened".into());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&url)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &url])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn write_log(message: String) {
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/opencode/desktop.log") {
+        let _ = writeln!(f, "{}", message);
+    }
+}
+
 fn main() {
+    let _ = std::fs::write("/tmp/opencode/tauri-main.log", "main started\n");
     tauri::Builder::default()
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
@@ -222,7 +263,7 @@ fn main() {
             app.manage(Db(Mutex::new(conn)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![db_run, db_migrate, http_fetch])
+        .invoke_handler(tauri::generate_handler![db_run, db_migrate, http_fetch, open_external, write_log])
         .run(tauri::generate_context!())
         .expect("failed to start RSS Folio");
 }

@@ -21,7 +21,7 @@ import {
   setFeedSiteUrl,
   signIn,
 } from "./test-fixtures.js";
-import { feedsRoutes } from "./feeds.js";
+import { feedsRoutes } from "./web.js";
 import type { AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);

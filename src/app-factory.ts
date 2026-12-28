@@ -1,16 +1,11 @@
-import { Hono, type Context } from "hono";
-import { parseFeed, type AnyFeed } from "feedsmith";
-import listFeedsQuery from "./db/queries/desktop/list_feeds.sql";
-import upsertFeedQuery from "./db/queries/feeds/upsert_feed.sql";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
+import listFeedsQuery from "./db/queries/feeds/list_feeds.sql";
+import { createHomeRoutes } from "./routes/home.js";
+import { createFeedsRoutes } from "./routes/feeds.js";
+import { createSectionsRoutes } from "./routes/sections.js";
+import { createItemsRoutes } from "./routes/items.js";
+import { createProfileRoutes } from "./routes/profile.js";
 
-/**
- * Shared, platform-independent Hono app for the Tauri spike.
- *
- * It receives its database, renderer and HTTP fetcher from the platform:
- * the web build keeps Node/Reylo/better-sqlite3 + React-Srv; the desktop
- * build supplies the Tauri D1-shaped SQLite bridge, JSON renderer and
- * Rust HTTP fetcher.
- */
 export type AppDb = Parameters<typeof listFeedsQuery.run>[0];
 
 export type HttpFetchResponse = {
@@ -23,194 +18,59 @@ export type HttpFetchResponse = {
 
 export type HttpFetcher = (
   url: string,
-  init?: { headers?: Record<string, string> },
+  init?: { headers?: Record<string, string>; signal?: AbortSignal },
 ) => Promise<HttpFetchResponse>;
 
-export type SpikeFeed = {
+export type PageName =
+  | "Home"
+  | "Feeds"
+  | "AddFeed"
+  | "Feed"
+  | "Confirm"
+  | "AddSection"
+  | "Section"
+  | "Profile"
+  | "Login"
+  | "Register";
+
+export type PageProps = Record<string, unknown>;
+
+export type AppUser = {
   id: string;
-  url: string;
-  title: string | null;
-  siteUrl: string | null;
-  lastFetchedAt: string | null;
+  email: string;
+  name?: string | null;
 };
 
-export type SpikePage = {
-  page: "SpikeHome";
-  title: string;
-  feeds: SpikeFeed[];
-  url?: string;
-  formError?: string;
+export type AppEnv = {
+  Variables: {
+    user: AppUser | null;
+  };
 };
 
 export type Render = (
-  c: Context,
-  page: SpikePage,
-  status?: 200 | 422,
+  c: Context<AppEnv>,
+  page: PageName,
+  props: PageProps,
+  status?: number,
 ) => Response;
 
-export class FeedError extends Error {}
-
-const MAX_BYTES = 5_000_000;
-const MAX_ITEMS = 50;
-
-type ParsedFeed = {
-  url: string;
-  format: string;
-  title: string | null;
-  siteUrl: string | null;
-  author: string | null;
-  etag: string | null;
-  lastModified: string | null;
-  itemCount: number;
+export type AppDeps = {
+  db: AppDb;
+  render: Render;
+  fetch: HttpFetcher;
+  requireAuth: MiddlewareHandler<AppEnv>;
+  transaction: <T>(fn: () => Promise<T>) => Promise<T>;
+  mode: "web" | "desktop";
 };
 
-function feedLink(links?: { href?: string; rel?: string }[]): string | null {
-  return links?.find((l) => !l.rel || l.rel === "alternate")?.href ?? links?.[0]?.href ?? null;
-}
+export function createRoutes(deps: AppDeps) {
+  const routes = new Hono<AppEnv>();
 
-function normalizeParsedFeed(parsed: AnyFeed<string>): Omit<ParsedFeed, "url" | "etag" | "lastModified"> {
-  switch (parsed.format) {
-    case "rss": {
-      const f = parsed.feed;
-      return {
-        format: "rss",
-        title: f.title ?? null,
-        siteUrl: f.link ?? null,
-        author: f.dc?.creators?.[0] ?? f.itunes?.author ?? null,
-        itemCount: (f.items ?? []).length,
-      };
-    }
-    case "atom": {
-      const f = parsed.feed;
-      return {
-        format: "atom",
-        title: f.title?.value ?? null,
-        siteUrl: feedLink(f.links),
-        author: f.authors?.[0]?.name ?? null,
-        itemCount: (f.entries ?? []).length,
-      };
-    }
-    case "rdf": {
-      const f = parsed.feed;
-      return {
-        format: "rdf",
-        title: f.title ?? null,
-        siteUrl: f.link ?? null,
-        author: f.dc?.creators?.[0] ?? null,
-        itemCount: (f.items ?? []).length,
-      };
-    }
-    case "json": {
-      const f = parsed.feed;
-      return {
-        format: "json",
-        title: f.title ?? null,
-        siteUrl: f.home_page_url ?? null,
-        author: f.authors?.[0]?.name ?? null,
-        itemCount: (f.items ?? []).length,
-      };
-    }
-  }
-}
+  routes.route("/home", createHomeRoutes(deps));
+  routes.route("/feeds", createFeedsRoutes(deps));
+  routes.route("/sections", createSectionsRoutes(deps));
+  routes.route("/items", createItemsRoutes(deps));
+  routes.route("/profile", createProfileRoutes(deps));
 
-async function fetchAndParse(url: string, httpFetch: HttpFetcher): Promise<ParsedFeed> {
-  if (!URL.canParse(url)) throw new FeedError("That doesn't look like a URL");
-
-  const { protocol } = new URL(url);
-  if (protocol !== "http:" && protocol !== "https:") {
-    throw new FeedError("Only http(s) URLs are supported");
-  }
-
-  const headers: Record<string, string> = {
-    "user-agent": "rssfolio-desktop/0.1",
-    accept: "application/rss+xml, application/atom+xml, application/feed+json, application/xml, text/xml, */*",
-  };
-
-  let res: HttpFetchResponse;
-  try {
-    res = await httpFetch(url, { headers });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message === "The feed is too large") throw new FeedError(message);
-    if (message.toLowerCase().includes("too long") || message.toLowerCase().includes("timeout")) {
-      throw new FeedError("The server took too long to answer");
-    }
-    throw new FeedError("Couldn't reach that URL");
-  }
-
-  if (res.status < 200 || res.status >= 300) {
-    throw new FeedError(`The server answered ${res.status} ${res.statusText}`);
-  }
-
-  const header = (name: string) => res.headers[name.toLowerCase()] ?? null;
-  if (Number(header("content-length")) > MAX_BYTES) throw new FeedError("The feed is too large");
-  if (res.body.length > MAX_BYTES) throw new FeedError("The feed is too large");
-
-  let parsed: AnyFeed<string>;
-  try {
-    parsed = parseFeed(res.body, { maxItems: MAX_ITEMS });
-  } catch {
-    throw new FeedError("That URL isn't an RSS, Atom or JSON feed");
-  }
-
-  return {
-    url: res.url || url,
-    ...normalizeParsedFeed(parsed),
-    etag: header("etag"),
-    lastModified: header("last-modified"),
-  };
-}
-
-async function listFeeds(db: AppDb): Promise<SpikeFeed[]> {
-  const rows = await listFeedsQuery.run(db, {});
-  return rows.map((row) => ({
-    id: row.id,
-    url: row.url,
-    title: row.title,
-    siteUrl: row.siteUrl,
-    lastFetchedAt: row.lastFetchedAt,
-  }));
-}
-
-export function createApp(db: AppDb, render: Render, httpFetch: HttpFetcher) {
-  const renderHome = async (
-    c: Context,
-    extra: Partial<SpikePage> = {},
-    status?: 200 | 422,
-  ) => {
-    const feeds = await listFeeds(db);
-    return render(c, {
-      page: "SpikeHome",
-      title: "RSS Folio — Tauri spike",
-      feeds,
-      ...extra,
-    }, status);
-  };
-
-  return new Hono()
-    .get("/", (c) => renderHome(c))
-    .post("/feeds", async (c) => {
-      const body = await c.req.parseBody<Record<string, string>>();
-      const url = (body.url ?? "").trim();
-
-      try {
-        const parsed = await fetchAndParse(url, httpFetch);
-        const now = new Date().toISOString();
-        await upsertFeedQuery.run(db, {
-          id: crypto.randomUUID(),
-          url: parsed.url,
-          title: parsed.title,
-          siteUrl: parsed.siteUrl,
-          author: parsed.author,
-          etag: parsed.etag,
-          lastModified: parsed.lastModified,
-          lastFetchedAt: now,
-        });
-
-        return c.redirect("/", 303);
-      } catch (error) {
-        if (!(error instanceof FeedError)) throw error;
-        return renderHome(c, { url, formError: error.message }, 422);
-      }
-    });
+  return routes;
 }

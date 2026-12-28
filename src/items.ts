@@ -1,5 +1,10 @@
-import { db } from "./db/client.js";
+let defaultDb: any;
+async function ensureDefaultDb() {
+  if (!defaultDb) defaultDb = (await import("./db/client.js")).db;
+  return defaultDb;
+}
 import { isoToDate, isoToNullableDate } from "./db/mappers.js";
+export type AppDb = Parameters<typeof listSectionItemsQuery.run>[0];
 import getItemForUserQuery from "./db/queries/items/get_item_for_user.sql";
 import insertItemReadQuery from "./db/queries/items/insert_item_read.sql";
 import listSectionItemsQuery from "./db/queries/items/list_section_items.sql";
@@ -21,7 +26,8 @@ export function toViewItems<T extends { readAt: Date | null; date: Date }>(
   }));
 }
 
-export async function listSectionItems(userId: string, sectionId: string, readPerFeed = 10) {
+export async function listSectionItems(db: AppDb | undefined = undefined, userId: string, sectionId: string, readPerFeed = 10) {
+  db ??= await ensureDefaultDb();
   const rows = await listSectionItemsQuery.run(db, { userId, sectionId, readPerFeed });
   return rows.map((row) => ({
     ...row,
@@ -30,17 +36,20 @@ export async function listSectionItems(userId: string, sectionId: string, readPe
   }));
 }
 
-export async function openItem(userId: string, itemId: string) {
+export async function openItem(db: AppDb | undefined = undefined, userId: string, itemId: string) {
+  db ??= await ensureDefaultDb();
   const row = await getItemForUserQuery.run(db, { userId, itemId });
   if (!row) return null;
   await insertItemReadQuery.run(db, { userId, itemId });
   return row.url;
 }
 
-export async function markItemsInSectionAsRead(userId: string, sectionId: string) {
+export async function markItemsInSectionAsRead(db: AppDb | undefined = undefined, userId: string, sectionId: string) {
+  db ??= await ensureDefaultDb();
   await markSectionItemsReadQuery.run(db, { userId, sectionId, readAt: new Date().toISOString() });
 }
 
-export async function markItemsInSubscriptionAsRead(userId: string, subscriptionId: string) {
+export async function markItemsInSubscriptionAsRead(db: AppDb | undefined = undefined, userId: string, subscriptionId: string) {
+  db ??= await ensureDefaultDb();
   await markSubscriptionItemsReadQuery.run(db, { userId, subscriptionId, readAt: new Date().toISOString() });
 }

@@ -24,10 +24,10 @@ export async function initDb(): Promise<void> {
  * Runs synchronous work in a SQLite transaction. Reylo queries inside the
  * callback must use `.runSync()`: SQLite transactions cannot await.
  */
-export function transaction<T>(fn: () => T): T {
+export async function transaction<T>(fn: () => T | Promise<T>): Promise<T> {
   db.exec("BEGIN");
   try {
-    const result = fn();
+    const result = await fn();
     db.exec("COMMIT");
     return result;
   } catch (error) {

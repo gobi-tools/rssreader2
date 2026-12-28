@@ -13,5 +13,5 @@ export const migrate = () =>
   invoke<string[]>("db_migrate", {
     migrations: Object.entries(files)
       .map(([path, sql]) => ({ name: path.split("/").at(-1)!, sql }))
-      .sort((a, b) => (a.name < b.name ? -1 : 1)),
+      .sort((a, b) => (a.name === "init.sql" ? -1 : b.name === "init.sql" ? 1 : a.name.localeCompare(b.name))),
   });

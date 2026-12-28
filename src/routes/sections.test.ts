@@ -23,7 +23,7 @@ import {
   setFeedUrl,
   signIn,
 } from "./test-fixtures.js";
-import { sectionsRoutes } from "./sections.js";
+import { sectionsRoutes } from "./web.js";
 import type { AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);
