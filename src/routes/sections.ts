@@ -1,11 +1,9 @@
 import { Context, Hono } from "hono";
 import type { AppDeps, AppEnv } from "../app-factory.js";
 import { listFeeds, refreshSectionFeeds } from "../feeds.js";
-import AddSection, { type SectionFeedProp } from "../frontend/pages/AddSection.js";
+import { type SectionFeedProp } from "../frontend/pages/AddSection.js";
 import { createSection, deleteSection, getSection, SectionError, updateSection } from "../sections.js";
 import { listSectionItems, markItemsInSectionAsRead, toViewItems } from "../items.js";
-import Section from "../frontend/pages/Section.js";
-import Confirm from "../frontend/pages/Confirm.js";
 
 async function readForm(c: Context) {
   const body = await c.req.parseBody({ all: true });

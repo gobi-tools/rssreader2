@@ -8,11 +8,6 @@ import {
   listFeeds,
   subscribe,
 } from "../feeds.js";
-import r from "../frontend/react-srv.js";
-import Feeds from "../frontend/pages/Feeds.js";
-import AddFeed from "../frontend/pages/AddFeed.js";
-import Feed from "../frontend/pages/Feed.js";
-import Confirm from "../frontend/pages/Confirm.js";
 import { markItemsInSubscriptionAsRead, toViewItems } from "../items.js";
 
 export function createFeedsRoutes(deps: AppDeps) {

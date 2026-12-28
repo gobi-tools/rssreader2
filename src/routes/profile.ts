@@ -1,6 +1,5 @@
 import type { AppDeps, AppEnv } from "../app-factory.js";
 import { Hono } from "hono";
-import Profile from "../frontend/pages/Profile.js";
 
 export function createProfileRoutes(deps: AppDeps) {
   const routes = new Hono<AppEnv>();
