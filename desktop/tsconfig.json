@@ -1,4 +1,9 @@
 {
+  "contentMappers": [
+    {
+      "package": "reylo"
+    }
+  ],
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",

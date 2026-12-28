@@ -26,7 +26,7 @@ function SpikeHome(props: SpikePage) {
         <p class="eyebrow">Tauri 2 vertical slice</p>
         <h1>RSS Folio</h1>
         <p>
-          Hono in the webview · Drizzle over Rust SQLite · Rust HTTP feed fetch.
+          Hono in the webview · Reylo over Rust SQLite · Rust HTTP feed fetch.
         </p>
       </header>
 

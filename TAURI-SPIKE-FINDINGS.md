@@ -11,7 +11,7 @@ Validate the tiny Tauri architecture from `TAURI-GUIDE.md` before refactoring th
 - No Node runtime, sidecar, Chromium, local HTTP server, or bundled browser.
 - TypeScript keeps the business logic; Rust is only a thin infrastructure shell.
 - Hono runs inside the Tauri webview via `app.request()`.
-- Drizzle talks to SQLite through a generic async Rust bridge.
+- Reylo talks to SQLite through the generic async Rust bridge.
 - Arbitrary RSS URLs are fetched from Rust so the webview is not blocked by CORS.
 - Measure release size and identify problems before Phase 2.
 
@@ -21,8 +21,8 @@ Validate the tiny Tauri architecture from `TAURI-GUIDE.md` before refactoring th
 
 - `src/app-factory.ts`
   - Minimal platform-independent `createApp(db, render, httpFetch)` Hono factory.
-  - `GET /` lists saved feeds through Drizzle.
-  - `POST /feeds` validates a URL, fetches it with the injected HTTP fetcher, parses RSS/Atom/RDF/JSON with `feedsmith`, and upserts `feed` with Drizzle.
+  - `GET /` lists saved feeds through Reylo.
+  - `POST /feeds` validates a URL, fetches it with the injected HTTP fetcher, parses RSS/Atom/RDF/JSON with `feedsmith`, and upserts `feed` with Reylo.
   - Returns JSON page props through the injected `render(c, page, status)` callback.
   - This is still a spike screen, not the real RSS Folio UI or full route set.
 
@@ -30,7 +30,7 @@ Validate the tiny Tauri architecture from `TAURI-GUIDE.md` before refactoring th
 
 - Tauri 2 + Vite 8 + Preact 11 client.
 - `desktop/src/main.tsx`
-  - Creates the Hono app with the Drizzle D1 client, JSON renderer, and Tauri HTTP fetcher.
+  - Creates the Hono app with the D1-shaped Reylo client, JSON renderer, and Tauri HTTP fetcher.
   - Intercepts forms/links and invokes `app.request()` in-process.
   - Renders a minimal spike page showing the saved feeds.
 - `desktop/src/d1.ts`
@@ -38,8 +38,8 @@ Validate the tiny Tauri architecture from `TAURI-GUIDE.md` before refactoring th
   - Implements `prepare`, `bind`, `all`, `first`, `run`, `raw`, and `batch`.
   - Converts dates, `Uint8Array`, and `undefined` to wire-friendly values.
 - `desktop/src/db.ts`
-  - Creates Drizzle using `drizzle-orm/d1`.
-  - Loads `drizzle/*.sql` migrations at build time with `import.meta.glob` and runs them through `db_migrate`.
+  - Creates A D1-shaped client for Reylo.
+  - Loads `reylo/migrations/*.sql` migrations at build time with `import.meta.glob` and runs them through `db_migrate`.
 - `desktop/src-tauri/src/main.rs`
   - `db_run`: executes statement lists in a transaction with bundled `rusqlite`; returns rows as ordered JSON objects.
   - `db_migrate`: tracks applied migrations in `_migrations` and executes new ones in a transaction.
@@ -70,10 +70,10 @@ Validate the tiny Tauri architecture from `TAURI-GUIDE.md` before refactoring th
 The release binary was launched on Linux/Wayland and driven through its actual UI:
 
 1. Home page rendered from Hono via `app.request()`.
-2. All 8 existing Drizzle migrations ran through `db_migrate` and appeared in `_migrations`.
+2. All existing Reylo migrations ran through `db_migrate` and appeared in `_migrations`.
 3. A feed URL (`http://127.0.0.1:3200/feed.xml`) was entered and submitted.
 4. The local e2e fixture server sends no CORS headers; Rust `http_fetch` fetched it successfully anyway.
-5. `feedsmith` parsed the feed; Drizzle upserted the row through the Rust SQLite bridge.
+5. `feedsmith` parsed the feed; Reylo upserted the row through the Rust SQLite bridge.
 6. The redirect returned to `/`, and the UI rendered **Fixture Gazette** (`http://127.0.0.1:3200/`), persisted in SQLite.
 
 The test application data directory (`~/.local/share/com.rssfolio.desktop`) was removed and test processes stopped after verification.
@@ -99,9 +99,9 @@ Findings:
 
 ## Constraints and gotchas
 
-- **Drizzle transactions:** `db_run` wraps each invocation in its own transaction. Drizzle's `db.transaction()` emits `begin`/`commit` as separate calls and will fail inside that wrapper. Use `db.batch()` or refactor affected sections to batch/other patterns before porting them.
-- **D1 method coverage:** Drizzle select/insert/upsert paths worked, covering the `raw()` and `run()` paths. `batch()` is implemented but not yet exercised by a UI flow.
-- **Async-only Drizzle:** The desktop client must not use sync `.get()`/`.all()`/`.run()` calls; existing routes/sections need to be asyncified during Phase 2/3.
+- **Reylo transactions:** `db_run` wraps each invocation in its own transaction. Reylo's `db.batch()` emits `begin`/`commit` as separate calls and will fail inside that wrapper. Use `db.batch()` or refactor affected sections to batch/other patterns before porting them.
+- **D1 method coverage:** Reylo select/insert/upsert paths worked, covering the `raw()` and `run()` paths. `batch()` is implemented but not yet exercised by a UI flow.
+- **Async-only Reylo queries:** The desktop client must not use sync `.get()`/`.all()`/`.run()` calls; existing routes/sections need to be asyncified during Phase 2/3.
 - **Vite `.js` imports:** Shared TypeScript files using NodeNext-style `.js` imports work in Vite with this setup; no extension plugin was needed.
 - **CSP:** The production CSP allowed the app and Tauri IPC to work in the built webview.
 - **Icons and root `.gitignore`:** The root `.gitignore` globally ignores `icons/`. `desktop/.gitignore` contains negations for `src-tauri/icons/` so Tauri's icons remain visible to git.
@@ -150,7 +150,7 @@ Because these files are untracked, switching branches will normally carry them a
 
 1. Refactor `src/app.ts` from a singleton into `createApp({ db, render, fetch, getCurrentUser })` (or equivalent dependency object).
 2. Stop importing Node-only globals directly in shared route modules; inject DB, user/session, and fetch.
-3. Add a thin web adapter using existing sync Drizzle + `better-sqlite3`, Better Auth/session middleware, and React-Srv rendering.
+3. Add a thin web adapter using existing async Reylo + `node:sqlite`, Better Auth/session middleware, and React-Srv rendering.
 4. Keep existing web tests, typecheck, and build green.
 
 ### Step 2B: Desktop adapter for the real app
@@ -163,7 +163,7 @@ Because these files are untracked, switching branches will normally carry them a
    - feeds / subscriptions
    - items / read state / search
    - add / refresh feed
-5. Asyncify Drizzle calls and remove `db.transaction` usage or convert to `batch`.
+5. Asyncify Reylo calls and remove `transaction()` usage or convert to `batch`.
 6. Bundle local fonts/CSS/assets and avoid remote CDN/splash requests.
 7. Replace/hide external links so they open in the system browser rather than navigating the Tauri webview.
 8. Remove the spike screen once real screens work.

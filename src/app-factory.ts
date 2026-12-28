@@ -1,19 +1,17 @@
 import { Hono, type Context } from "hono";
-import { asc } from "drizzle-orm";
 import { parseFeed, type AnyFeed } from "feedsmith";
-import type { DrizzleD1Database } from "drizzle-orm/d1";
-import { feed } from "./db/feeds-schema.js";
-import type * as schema from "./db/schema.js";
+import listFeedsQuery from "./db/queries/desktop/list_feeds.sql";
+import upsertFeedQuery from "./db/queries/feeds/upsert_feed.sql";
 
 /**
  * Shared, platform-independent Hono app for the Tauri spike.
  *
  * It receives its database, renderer and HTTP fetcher from the platform:
- * the web build keeps Node/Drizzle/better-sqlite3 + React-Srv; the desktop
+ * the web build keeps Node/Reylo/better-sqlite3 + React-Srv; the desktop
  * build supplies the Tauri D1-shaped SQLite bridge, JSON renderer and
  * Rust HTTP fetcher.
  */
-export type AppDb = DrizzleD1Database<typeof schema>;
+export type AppDb = Parameters<typeof listFeedsQuery.run>[0];
 
 export type HttpFetchResponse = {
   url: string;
@@ -164,21 +162,13 @@ async function fetchAndParse(url: string, httpFetch: HttpFetcher): Promise<Parse
 }
 
 async function listFeeds(db: AppDb): Promise<SpikeFeed[]> {
-  const rows = await db
-    .select({
-      id: feed.id,
-      url: feed.url,
-      title: feed.title,
-      siteUrl: feed.siteUrl,
-      lastFetchedAt: feed.lastFetchedAt,
-    })
-    .from(feed)
-    .orderBy(asc(feed.createdAt))
-    .all();
-
+  const rows = await listFeedsQuery.run(db, {});
   return rows.map((row) => ({
-    ...row,
-    lastFetchedAt: row.lastFetchedAt ? new Date(row.lastFetchedAt).toISOString() : null,
+    id: row.id,
+    url: row.url,
+    title: row.title,
+    siteUrl: row.siteUrl,
+    lastFetchedAt: row.lastFetchedAt,
   }));
 }
 
@@ -205,7 +195,8 @@ export function createApp(db: AppDb, render: Render, httpFetch: HttpFetcher) {
 
       try {
         const parsed = await fetchAndParse(url, httpFetch);
-        const values = {
+        const now = new Date().toISOString();
+        await upsertFeedQuery.run(db, {
           id: crypto.randomUUID(),
           url: parsed.url,
           title: parsed.title,
@@ -213,25 +204,8 @@ export function createApp(db: AppDb, render: Render, httpFetch: HttpFetcher) {
           author: parsed.author,
           etag: parsed.etag,
           lastModified: parsed.lastModified,
-          lastFetchedAt: new Date(),
-          lastError: null,
-        };
-
-        await db
-          .insert(feed)
-          .values(values)
-          .onConflictDoUpdate({
-            target: feed.url,
-            set: {
-              title: values.title,
-              siteUrl: values.siteUrl,
-              author: values.author,
-              etag: values.etag,
-              lastModified: values.lastModified,
-              lastFetchedAt: values.lastFetchedAt,
-              lastError: null,
-            },
-          });
+          lastFetchedAt: now,
+        });
 
         return c.redirect("/", 303);
       } catch (error) {

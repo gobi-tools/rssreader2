@@ -1,8 +1,9 @@
 import { defineConfig } from "vite";
 import preact from "@preact/preset-vite";
+import reylo from "reylo/vite";
 
 export default defineConfig({
-  plugins: [preact()],
+  plugins: [preact(), reylo({ project: ".." })],
   clearScreen: false,
   server: {
     port: 5173,
