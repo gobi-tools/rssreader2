@@ -116,8 +116,8 @@ const showError = (error: unknown) => {
   console.error(error);
   root.replaceChildren();
   render(
-    <main class="shell">
-      <section class="card">
+    <main>
+      <section>
         <h2>Desktop error</h2>
         <pre class="error">{String(error)}</pre>
       </section>
