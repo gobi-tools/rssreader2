@@ -1,6 +1,5 @@
-// Temporary bridge while better-auth still uses its Drizzle adapter. Business
-// queries use the node:sqlite client in ./client.js; this module disappears in
-// the better-auth migration step.
+// Temporary bridge for test fixtures that still seed rows with Drizzle. The
+// runtime and better-auth use the node:sqlite client in ./client.js.
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import * as schema from './schema.js';
