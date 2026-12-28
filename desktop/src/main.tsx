@@ -92,6 +92,10 @@ let visits = 0;
 async function visit(url: string, init?: RequestInit, push = true): Promise<void> {
   const response = await app.request(url, init);
   const location = response.headers.get("location");
+  if (location?.startsWith("http://") || location?.startsWith("https://")) {
+    await invoke("open_external", { url: location });
+    return;
+  }
   if (location) return visit(location, undefined, push);
   if (!response.ok && response.status !== 422) {
     throw new Error(`${url}: ${response.status}`);
