@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { after, describe } from "node:test";
 import { Hono } from "hono";
-import { and, eq } from "drizzle-orm";
 
 // Import order matters: fixtures point DATABASE_URL at a temp file
 // before anything below (sections -> db) opens it.
 import {
   authed,
   cleanup,
-  db,
+  getFeed,
+  getSectionRow,
+  listSectionFeeds,
+  listSectionsNamed,
+  listUserItemReads,
   markItemRead,
   seedFeed,
   seedItem,
@@ -17,10 +20,10 @@ import {
   seedSectionFeed,
   seedSubscription,
   seedUser,
+  setFeedUrl,
   signIn,
 } from "./test-fixtures.js";
 import { sectionsRoutes } from "./sections.js";
-import { feed, itemRead, section, sectionFeed } from "../db/feeds-schema.js";
 import type { AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);
@@ -57,11 +60,9 @@ function sectionIdFrom(res: Response): string {
   return m[1];
 }
 
-const sectionRow = (id: string) =>
-  db.select().from(section).where(eq(section.id, id)).get();
+const sectionRow = getSectionRow;
 
-const linksOf = (sectionId: string) =>
-  db.select().from(sectionFeed).where(eq(sectionFeed.sectionId, sectionId)).all();
+const linksOf = listSectionFeeds;
 
 /** A section with one subscribed feed behind it. */
 function seedSectionWithFeed(userId: string, name: string) {
@@ -152,11 +153,7 @@ describe("sectionsRoutes", () => {
       assert.equal(res.status, 422);
       assert.ok((await res.text()).includes("You already have a section called that"));
       // Still exactly one section with that name.
-      const rows = db
-        .select()
-        .from(section)
-        .where(and(eq(section.userId, userId), eq(section.name, "Tech")))
-        .all();
+      const rows = listSectionsNamed(userId, "Tech");
       assert.equal(rows.length, 1);
     });
   });
@@ -321,7 +318,7 @@ describe("sectionsRoutes", () => {
       const res = await postForm(`/sections/${sectionId}/read`);
       assert.equal(res.status, 302);
       assert.equal(location(res), `/sections/${sectionId}`);
-      const reads = db.select().from(itemRead).where(eq(itemRead.userId, userId)).all();
+      const reads = listUserItemReads(userId);
       assert.equal(reads.length, 2);
     });
 
@@ -338,12 +335,12 @@ describe("sectionsRoutes", () => {
       const { feedId, sectionId } = seedSectionWithFeed(userId, "Tech");
       // An unparseable URL makes fetchFeed fail before any network I/O;
       // refreshFeed records that as lastError instead of crashing.
-      db.update(feed).set({ url: "not-a-url" }).where(eq(feed.id, feedId)).run();
+      setFeedUrl(feedId, "not-a-url");
 
       const res = await postForm(`/sections/${sectionId}/refresh`);
       assert.equal(res.status, 302);
       assert.equal(location(res), `/sections/${sectionId}`);
-      const row = db.select().from(feed).where(eq(feed.id, feedId)).get();
+      const row = getFeed(feedId);
       assert.equal(row?.lastError, "That doesn't look like a URL");
     });
 

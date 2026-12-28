@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import test, { after, describe } from "node:test";
 import { Hono } from "hono";
-import { eq } from "drizzle-orm";
 
 // Import order matters: fixtures point DATABASE_URL at a temp file
 // before anything below (feeds -> db) opens it.
 import {
   authed,
   cleanup,
-  db,
+  listSectionFeeds,
+  listSubscriptions,
+  listUserItemReads,
   markItemRead,
   seedFeed,
   seedItem,
@@ -16,10 +17,11 @@ import {
   seedSectionFeed,
   seedSubscription,
   seedUser,
+  setFeedError,
+  setFeedSiteUrl,
   signIn,
 } from "./test-fixtures.js";
 import { feedsRoutes } from "./feeds.js";
-import { feed, itemRead, sectionFeed, subscription } from "../db/feeds-schema.js";
 import type { AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);
@@ -43,9 +45,6 @@ function location(res: Response): string {
   assert.ok(loc, "response has a Location header");
   return loc;
 }
-
-const subscriptionsOf = (userId: string) =>
-  db.select().from(subscription).where(eq(subscription.userId, userId)).all();
 
 describe("feedsRoutes", () => {
   describe("GET /feeds", () => {
@@ -82,10 +81,7 @@ describe("feedsRoutes", () => {
       const userId = signIn();
       const feedId = seedFeed("https://broken.example/rss", "Broken News");
       seedSubscription(userId, feedId);
-      db.update(feed)
-        .set({ lastError: "The server answered 404 Not Found" })
-        .where(eq(feed.id, feedId))
-        .run();
+      setFeedError(feedId, "The server answered 404 Not Found");
 
       const res = await get("/feeds");
       assert.equal(res.status, 200);
@@ -121,12 +117,12 @@ describe("feedsRoutes", () => {
       const res = await postForm("/feeds", { url: "https://cached.example/rss" });
       assert.equal(res.status, 302); // c.redirect()'s default
       assert.equal(location(res), "/feeds");
-      assert.equal(subscriptionsOf(userId).length, 1);
+      assert.equal(listSubscriptions(userId).length, 1);
 
       const again = await postForm("/feeds", { url: "https://cached.example/rss" });
       assert.equal(again.status, 422);
       assert.ok((await again.text()).includes("You're already subscribed to this feed"));
-      assert.equal(subscriptionsOf(userId).length, 1);
+      assert.equal(listSubscriptions(userId).length, 1);
     });
 
     test("junk URLs are refused without a fetch", async () => {
@@ -184,10 +180,7 @@ describe("feedsRoutes", () => {
       const userId = signIn();
       const feedId = seedFeed("https://flaky.example/rss", "Flaky Feed");
       const subId = seedSubscription(userId, feedId);
-      db.update(feed)
-        .set({ lastError: "The server answered 410 Gone" })
-        .where(eq(feed.id, feedId))
-        .run();
+      setFeedError(feedId, "The server answered 410 Gone");
 
       const res = await get(`/feeds/subscription/${subId}`);
       assert.equal(res.status, 200);
@@ -217,10 +210,7 @@ describe("feedsRoutes", () => {
     test("the heading links to the site URL when there is one", async () => {
       const userId = signIn();
       const feedId = seedFeed("https://withsite.example/rss", "Site Feed");
-      db.update(feed)
-        .set({ siteUrl: "https://withsite.example" })
-        .where(eq(feed.id, feedId))
-        .run();
+      setFeedSiteUrl(feedId, "https://withsite.example");
       const subId = seedSubscription(userId, feedId);
 
       const res = await get(`/feeds/subscription/${subId}`);
@@ -290,7 +280,7 @@ describe("feedsRoutes", () => {
       const res = await postForm(`/feeds/subscription/${subId}/read`);
       assert.equal(res.status, 302); // c.redirect()'s default
       assert.equal(location(res), `/feeds/subscription/${subId}`);
-      const reads = db.select().from(itemRead).where(eq(itemRead.userId, userId)).all();
+      const reads = listUserItemReads(userId);
       assert.equal(reads.length, 2);
     });
 
@@ -332,13 +322,9 @@ describe("feedsRoutes", () => {
       const res = await postForm(`/feeds/subscription/${subId}/delete`);
       assert.equal(res.status, 302); // c.redirect()'s default
       assert.equal(location(res), "/feeds");
-      assert.equal(subscriptionsOf(userId).length, 0);
+      assert.equal(listSubscriptions(userId).length, 0);
       // The section survives; only its link row cascades away.
-      const links = db
-        .select()
-        .from(sectionFeed)
-        .where(eq(sectionFeed.sectionId, sectionId))
-        .all();
+      const links = listSectionFeeds(sectionId);
       assert.equal(links.length, 0);
     });
 
