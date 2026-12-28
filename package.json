@@ -5,14 +5,16 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "dev": "NODE_ENV=development node --env-file-if-exists=.env --watch --import tsx --import reylo/register src/server.ts",
     "res": "node scripts/sync-icons.mjs && cp -r res/ public/ && cp res/*.ico res/*.png public/",
     "website": "rm -rf website-dist && mkdir -p website-dist && cp website/index.html website/website.css res/theme.default.min.css res/custom.css res/favicon.ico res/apple-touch-icon.png res/icon-192.png res/icon-512.png website-dist/ && cp -r icons/pwa/. website-dist/",
     "bundle": "rm -rf public && react-srv bundle -f src/frontend/react-srv.config.ts",
-    "build": "tsc && npm run bundle && npm run res",
-    "start": "NODE_ENV=production node --env-file-if-exists=.env dist/server.js",
-    "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test 'src/**/*.test.ts'",
+    "prebuild": "npm run db:schema",
+    "build": "rm -rf dist && tsc --runExternalCode && node scripts/copy-queries.mjs && npm run bundle && npm run res",
+    "start": "NODE_ENV=production node --env-file-if-exists=.env --import reylo/register dist/server.js",
+    "pretypecheck": "npm run db:schema",
+    "typecheck": "tsc --noEmit --runExternalCode",
+    "test": "node --import tsx --import reylo/register --test 'src/**/*.test.ts'",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "db:migrate": "node scripts/migrate.mjs",
@@ -39,6 +41,6 @@
     "@types/node": "^24.19.2",
     "auth": "^1.7.12",
     "tsx": "^4.20.6",
-    "typescript": "^5.9.3"
+    "typescript": "^7.1.2"
   }
 }

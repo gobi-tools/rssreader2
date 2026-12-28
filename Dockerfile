@@ -51,4 +51,4 @@ RUN mkdir -p /app/data
 EXPOSE 3000
 
 # The server applies pending Reylo migrations before it starts listening.
-CMD ["node", "dist/server.js"]
+CMD ["node", "--import", "reylo/register", "dist/server.js"]
