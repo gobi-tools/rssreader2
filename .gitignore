@@ -164,3 +164,4 @@ playwright-report/
 
 # Static marketing site (built by `npm run website`)
 website-dist/
+desktop/src-tauri/icons
