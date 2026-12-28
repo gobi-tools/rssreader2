@@ -35,7 +35,7 @@ let lastSweepAt = 0;
  */
 const sweepExpiredSessions = async () => {
   lastSweepAt = Date.now();
-  await deleteExpiredSessionsQuery.run(db, { now: Date.now() });
+  await deleteExpiredSessionsQuery.run(db, { now: new Date().toISOString() });
 };
 
 /**

@@ -1,5 +1,5 @@
-/** Convert the epoch-millisecond integers stored in SQLite to domain Dates. */
-export const msToDate = (value: number): Date => new Date(value);
+/** Convert ISO-8601 timestamp strings stored in SQLite to domain Dates. */
+export const isoToDate = (value: string): Date => new Date(value);
 
-export const msToNullableDate = (value: number | null): Date | null =>
+export const isoToNullableDate = (value: string | null): Date | null =>
   value === null ? null : new Date(value);

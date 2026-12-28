@@ -217,3 +217,9 @@ without re-running `init.sql`:
 ```bash
 docker compose -f docker-compose.prod.yml run --rm app node_modules/.bin/reylo migrate history push --url sqlite:/app/data/app.sqlite
 ```
+
+The baseline records only `init.sql`. The next app start applies
+`20261228115746_iso_timestamps.sql`, which rebuilds the tables and converts
+all existing epoch-millisecond timestamps to ISO-8601 UTC strings for the
+official Better Auth SQLite adapter. Back up `data/app.sqlite` before
+upgrading; no separate conversion script is needed.

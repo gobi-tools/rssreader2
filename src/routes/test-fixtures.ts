@@ -41,7 +41,7 @@ export function seedUser(): string {
     id: userId,
     name: "Tester",
     email: `${userId}@example.com`,
-    updatedAt: Date.now(),
+    updatedAt: new Date().toISOString(),
   });
   return userId;
 }
@@ -112,7 +112,7 @@ export function seedItem(
     guid: options.guid ?? `guid-${randomUUID()}`,
     url: options.url ?? "https://example.com/article",
     title: options.title ?? "Untitled",
-    publishedAt: options.publishedAt ? options.publishedAt.getTime() : null,
+    publishedAt: options.publishedAt ? options.publishedAt.toISOString() : null,
   });
   return itemId;
 }
@@ -135,9 +135,9 @@ export function seedSession(userId: string, expiresAt: Date): string {
   const sessionId = `s-${randomUUID()}`;
   insertSessionQuery.runSync(db, {
     id: sessionId,
-    expiresAt: expiresAt.getTime(),
+    expiresAt: expiresAt.toISOString(),
     token: randomBytes(16).toString("hex"),
-    updatedAt: Date.now(),
+    updatedAt: new Date().toISOString(),
     userId,
   });
   return sessionId;
@@ -163,7 +163,7 @@ export function setFeedFailure(
   updateFeedFailureQuery.runSync(db, {
     id: feedId,
     lastError,
-    lastFetchedAt: lastFetchedAt.getTime(),
+    lastFetchedAt: lastFetchedAt.toISOString(),
   });
 }
 

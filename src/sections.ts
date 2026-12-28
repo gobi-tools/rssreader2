@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { db, transaction } from "./db/client.js";
-import { msToDate } from "./db/mappers.js";
+import { isoToDate } from "./db/mappers.js";
 import deleteSectionFeedsQuery from "./db/queries/sections/delete_section_feeds.sql";
 import deleteSectionQuery from "./db/queries/sections/delete_section.sql";
 import findOtherSectionByNameQuery from "./db/queries/sections/find_other_section_by_name.sql";
@@ -22,7 +22,7 @@ type SectionSqlRow = RowOf<typeof insertSectionQuery>;
 export type SectionRow = Omit<SectionSqlRow, "createdAt"> & { createdAt: Date };
 
 function mapSectionRow(row: SectionSqlRow): SectionRow {
-  return { ...row, createdAt: msToDate(row.createdAt) };
+  return { ...row, createdAt: isoToDate(row.createdAt) };
 }
 
 export async function listSections(userId: string) {
@@ -40,7 +40,7 @@ export async function getSection(userId: string, id: string) {
     id: row.id,
     userId: row.userId,
     name: row.name,
-    createdAt: msToDate(row.createdAt),
+    createdAt: isoToDate(row.createdAt),
     unread: Number(row.unread ?? 0),
     checked,
   };

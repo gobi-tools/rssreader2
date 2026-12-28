@@ -1,5 +1,5 @@
 import { db } from "./db/client.js";
-import { msToDate, msToNullableDate } from "./db/mappers.js";
+import { isoToDate, isoToNullableDate } from "./db/mappers.js";
 import getItemForUserQuery from "./db/queries/items/get_item_for_user.sql";
 import insertItemReadQuery from "./db/queries/items/insert_item_read.sql";
 import listSectionItemsQuery from "./db/queries/items/list_section_items.sql";
@@ -25,8 +25,8 @@ export async function listSectionItems(userId: string, sectionId: string, readPe
   const rows = await listSectionItemsQuery.run(db, { userId, sectionId, readPerFeed });
   return rows.map((row) => ({
     ...row,
-    date: msToDate(row.date),
-    readAt: msToNullableDate(row.readAt),
+    date: isoToDate(row.date),
+    readAt: isoToNullableDate(row.readAt),
   }));
 }
 
@@ -38,9 +38,9 @@ export async function openItem(userId: string, itemId: string) {
 }
 
 export async function markItemsInSectionAsRead(userId: string, sectionId: string) {
-  await markSectionItemsReadQuery.run(db, { userId, sectionId, readAt: Date.now() });
+  await markSectionItemsReadQuery.run(db, { userId, sectionId, readAt: new Date().toISOString() });
 }
 
 export async function markItemsInSubscriptionAsRead(userId: string, subscriptionId: string) {
-  await markSubscriptionItemsReadQuery.run(db, { userId, subscriptionId, readAt: Date.now() });
+  await markSubscriptionItemsReadQuery.run(db, { userId, subscriptionId, readAt: new Date().toISOString() });
 }

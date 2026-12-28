@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { parseFeed, type AnyFeed } from "feedsmith";
 import { db } from "./db/client.js";
-import { msToDate, msToNullableDate } from "./db/mappers.js";
+import { isoToDate, isoToNullableDate } from "./db/mappers.js";
 import deleteSubscribedFeedQuery from "./db/queries/feeds/delete_subscribed_feed.sql";
 import getFeedByUrlQuery from "./db/queries/feeds/get_feed_by_url.sql";
 import getSubscribedFeedQuery from "./db/queries/feeds/get_subscribed_feed.sql";
@@ -204,8 +204,8 @@ export type FeedRow = Omit<FeedSqlRow, "lastFetchedAt" | "createdAt"> & {
 function mapFeedRow(row: FeedSqlRow): FeedRow {
   return {
     ...row,
-    lastFetchedAt: msToNullableDate(row.lastFetchedAt),
-    createdAt: msToDate(row.createdAt),
+    lastFetchedAt: isoToNullableDate(row.lastFetchedAt),
+    createdAt: isoToDate(row.createdAt),
   };
 }
 
@@ -218,7 +218,7 @@ export async function saveFeed(fetched: FetchedFeed) {
     author: fetched.author,
     etag: fetched.etag,
     lastModified: fetched.lastModified,
-    lastFetchedAt: Date.now(),
+    lastFetchedAt: new Date().toISOString(),
   });
 
   let newItems = 0;
@@ -230,7 +230,7 @@ export async function saveFeed(fetched: FetchedFeed) {
       url: item.url,
       title: item.title,
       author: item.author,
-      publishedAt: item.publishedAt ? item.publishedAt.getTime() : null,
+      publishedAt: item.publishedAt ? item.publishedAt.toISOString() : null,
     });
     if (inserted) newItems += 1;
   }
@@ -267,8 +267,8 @@ export async function listFeedItems(feedId: string, userId: string, limit = 100)
   const rows = await listFeedItemsQuery.run(db, { feedId, userId, limit });
   return rows.map((row) => ({
     ...row,
-    date: msToDate(row.date),
-    readAt: msToNullableDate(row.readAt),
+    date: isoToDate(row.date),
+    readAt: isoToNullableDate(row.readAt),
   }));
 }
 
@@ -310,7 +310,7 @@ export async function refreshFeeds() {
     // failing is retried at most once a day, so a dead server costs one
     // line of log a day instead of twenty-four. The manual section
     // refresh bypasses both — pressing the button means "now".
-    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const rows = await listRefreshFeedsQuery.run(db, { cutoff });
     const feeds = [...new Map(rows.map((row) => [row.id, mapFeedRow(row)])).values()];
     await runRefresh(feeds, "all");
@@ -337,7 +337,7 @@ async function refreshFeed(row: FeedRow) {
     if (!fetched) {
       await updateFeedRefreshQuery.run(db, {
         id: row.id,
-        lastFetchedAt: Date.now(),
+        lastFetchedAt: new Date().toISOString(),
         lastError: null,
       });
 
@@ -350,7 +350,7 @@ async function refreshFeed(row: FeedRow) {
     const message = error instanceof Error ? error.message : String(error);
     await updateFeedRefreshQuery.run(db, {
       id: row.id,
-      lastFetchedAt: Date.now(),
+      lastFetchedAt: new Date().toISOString(),
       lastError: message,
     });
 
