@@ -1,8 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
-import { lt } from 'drizzle-orm';
 import { auth } from '../auth.js';
-import { db } from '../db/index.js';
-import { session as sessionTable } from '../db/auth-schema.js';
+import { db } from '../db/client.js';
+import deleteExpiredSessionsQuery from '../db/queries/sessions/delete_expired_sessions.sql';
 
 /** The `{ session, user }` object better-auth returns for a signed-in request. */
 export type Session = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
@@ -34,9 +33,9 @@ let lastSweepAt = 0;
  * at most one DELETE per SWEEP_INTERVAL_MS, and the first request after
  * boot also purges whatever backlog exists — no migration needed.
  */
-const sweepExpiredSessions = () => {
+const sweepExpiredSessions = async () => {
   lastSweepAt = Date.now();
-  db.delete(sessionTable).where(lt(sessionTable.expiresAt, new Date())).run();
+  await deleteExpiredSessionsQuery.run(db, { now: Date.now() });
 };
 
 /**
@@ -45,7 +44,7 @@ const sweepExpiredSessions = () => {
  * before touching the database, so it's cheap on the anonymous path.
  */
 export const session: MiddlewareHandler<AuthEnv> = async (c, next) => {
-  if (Date.now() - lastSweepAt >= SWEEP_INTERVAL_MS) sweepExpiredSessions();
+  if (Date.now() - lastSweepAt >= SWEEP_INTERVAL_MS) await sweepExpiredSessions();
   const current = await auth.api.getSession({ headers: c.req.raw.headers });
   c.set('session', current);
   c.set('user', current?.user ?? null);

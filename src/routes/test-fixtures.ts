@@ -7,7 +7,8 @@ import { Hono } from "hono";
 
 import type { AuthedEnv, Session } from "../middleware/session.js";
 
-import { db, initDb } from "../db/index.js";
+import { db } from "../db/index.js";
+import { initDb } from "../db/client.js";
 import { user } from "../db/auth-schema.js";
 import {
   feed,

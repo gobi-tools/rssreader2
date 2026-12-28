@@ -24,12 +24,12 @@ export const feedsRoutes = new Hono<AuthedEnv>()
     }
     return c.redirect("/feeds");
   })
-  .get("/subscription/:subscriptionId", requireAuth, (c) => {
+  .get("/subscription/:subscriptionId", requireAuth, async (c) => {
     const subscriptionId = c.req.param("subscriptionId");
-    const feed = getSubscribedFeed(subscriptionId, c.var.user.id);
+    const feed = await getSubscribedFeed(subscriptionId, c.var.user.id);
     if (!feed) return c.notFound();
 
-    const items = toViewItems(listFeedItems(feed.id, c.var.user.id));
+    const items = toViewItems(await listFeedItems(feed.id, c.var.user.id));
     return c.html(r.render(Feed, { title: feed.title ?? feed.url, feed, items }));
   })
   .get("/subscription/:subscriptionId/read", requireAuth, (c) => {
@@ -42,11 +42,11 @@ export const feedsRoutes = new Hono<AuthedEnv>()
       subject: "feed",
     }));
   })
-  .post("/subscription/:subscriptionId/read", requireAuth, (c) => {
+  .post("/subscription/:subscriptionId/read", requireAuth, async (c) => {
     const subscriptionId = c.req.param("subscriptionId");
-    const found = getSubscribedFeed(subscriptionId, c.var.user.id);
+    const found = await getSubscribedFeed(subscriptionId, c.var.user.id);
     if (!found) return c.notFound();
-    markItemsInSubscriptionAsRead(c.var.user.id, subscriptionId);
+    await markItemsInSubscriptionAsRead(c.var.user.id, subscriptionId);
     return c.redirect(`/feeds/subscription/${subscriptionId}`)
   })
   .get("/subscription/:subscriptionId/delete", requireAuth, (c) => {
@@ -59,7 +59,7 @@ export const feedsRoutes = new Hono<AuthedEnv>()
       subject: "feed",
     }));
   })
-  .post("/subscription/:subscriptionId/delete", requireAuth, (c) => {
-    if (!deleteSubscribedFeed(c.req.param("subscriptionId"), c.var.user.id)) return c.notFound();
+  .post("/subscription/:subscriptionId/delete", requireAuth, async (c) => {
+    if (!(await deleteSubscribedFeed(c.req.param("subscriptionId"), c.var.user.id))) return c.notFound();
     return c.redirect("/feeds");
   });

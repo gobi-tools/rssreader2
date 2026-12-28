@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
 import { app } from './app.js';
-import { initDb } from './db/index.js';
+import { initDb } from './db/client.js';
 import { refreshFeeds } from './feeds.js';
 
 await initDb();
