@@ -12,7 +12,9 @@ import Confirm from "../../src/frontend/pages/Confirm.js";
 import AddSection from "../../src/frontend/pages/AddSection.js";
 import Section from "../../src/frontend/pages/Section.js";
 import Profile from "../../src/frontend/pages/Profile.js";
-import "./style.css";
+import "../../res/theme.default.min.css";
+import "../../res/theme.reader.css";
+import "../../res/custom.css";
 
 const root = document.getElementById("root")!;
 function showFatal(error: unknown) {
