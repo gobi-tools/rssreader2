@@ -1,7 +1,16 @@
-import r from '../frontend/react-srv.js';
-import Profile from "../frontend/pages/Profile.js";
-import { Hono } from 'hono';
-import { requireAuth, type AuthedEnv } from '../middleware/session.js';
+import type { AppDeps, AppEnv } from "../app-factory.js";
+import { Hono } from "hono";
 
-export const profileRoutes = new Hono<AuthedEnv>()
-  .get('/', requireAuth, (c) => c.html(r.render(Profile, { title: "Profile", email: c.var.user.email })));
+export function createProfileRoutes(deps: AppDeps) {
+  const routes = new Hono<AppEnv>();
+
+  routes.get("/", deps.requireAuth, (c) =>
+    deps.render(c, "Profile", {
+      title: "Profile",
+      email: c.var.user!.email,
+    }),
+  );
+
+  return routes;
+}
+

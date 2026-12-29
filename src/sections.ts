@@ -1,6 +1,10 @@
-import { randomUUID } from "node:crypto";
-import { db, transaction } from "./db/client.js";
+let defaultDb: any;
+async function ensureDefaultDb() {
+  if (!defaultDb) defaultDb = (await import("./db/client.js")).db;
+  return defaultDb;
+}
 import { isoToDate } from "./db/mappers.js";
+export type AppDb = Parameters<typeof listSectionsQuery.run>[0];
 import deleteSectionFeedsQuery from "./db/queries/sections/delete_section_feeds.sql";
 import deleteSectionQuery from "./db/queries/sections/delete_section.sql";
 import findOtherSectionByNameQuery from "./db/queries/sections/find_other_section_by_name.sql";
@@ -25,12 +29,14 @@ function mapSectionRow(row: SectionSqlRow): SectionRow {
   return { ...row, createdAt: isoToDate(row.createdAt) };
 }
 
-export async function listSections(userId: string) {
+export async function listSections(db: AppDb | undefined = undefined, userId: string) {
+  db ??= await ensureDefaultDb();
   const rows = await listSectionsQuery.run(db, { userId });
   return rows.map((row) => ({ ...row, unread: Number(row.unread ?? 0) }));
 }
 
-export async function getSection(userId: string, id: string) {
+export async function getSection(db: AppDb | undefined = undefined, userId: string, id: string) {
+  db ??= await ensureDefaultDb();
   const row = await getSectionQuery.run(db, { userId, id });
   if (!row) return null;
 
@@ -46,50 +52,66 @@ export async function getSection(userId: string, id: string) {
   };
 }
 
-export async function createSection(userId: string, name: string, subscriptionIds: string[]) {
-  return transaction(() => {
-    name = checkName(userId, name);
-    const row = insertSectionQuery.runSync(db, { id: randomUUID(), userId, name });
+export async function createSection(
+  db: AppDb | undefined = undefined,
+  userId: string,
+  name: string,
+  subscriptionIds: string[],
+  transaction: <T>(fn: () => Promise<T>) => Promise<T> = async (fn) => fn(),
+) {
+  db ??= await ensureDefaultDb();
+  return transaction(async () => {
+    name = await checkName(db, userId, name);
+    const row = await insertSectionQuery.run(db, { id: crypto.randomUUID(), userId, name });
     const section = mapSectionRow(row);
-    setFeeds(userId, section.id, subscriptionIds);
+    await setFeeds(db, userId, section.id, subscriptionIds);
     return section;
   });
 }
 
-export async function updateSection(userId: string, id: string, name: string, subscriptionIds: string[]) {
-  return transaction(() => {
-    name = checkName(userId, name, id);
-    const row = updateSectionQuery.runSync(db, { userId, id, name });
+export async function updateSection(
+  db: AppDb | undefined = undefined,
+  userId: string,
+  id: string,
+  name: string,
+  subscriptionIds: string[],
+  transaction: <T>(fn: () => Promise<T>) => Promise<T> = async (fn) => fn(),
+) {
+  db ??= await ensureDefaultDb();
+  return transaction(async () => {
+    name = await checkName(db, userId, name, id);
+    const row = await updateSectionQuery.run(db, { userId, id, name });
     if (!row) return null;
     const section = mapSectionRow(row);
-    setFeeds(userId, id, subscriptionIds);
+    await setFeeds(db, userId, id, subscriptionIds);
     return section;
   });
 }
 
-export async function deleteSection(userId: string, id: string) {
+export async function deleteSection(db: AppDb | undefined = undefined, userId: string, id: string) {
+  db ??= await ensureDefaultDb();
   const row = await deleteSectionQuery.run(db, { userId, id });
   return row !== null && row !== undefined;
 }
 
-function checkName(userId: string, name: string, exceptId?: string) {
+async function checkName(db: AppDb, userId: string, name: string, exceptId?: string) {
   name = name.trim();
   if (!name) throw new SectionError("Give a section a name");
   const taken = exceptId
-    ? findOtherSectionByNameQuery.runSync(db, { userId, name, exceptId })
-    : findSectionByNameQuery.runSync(db, { userId, name });
+    ? await findOtherSectionByNameQuery.run(db, { userId, name, exceptId })
+    : await findSectionByNameQuery.run(db, { userId, name });
   if (taken) throw new SectionError("You already have a section called that");
   return name;
 }
 
-function setFeeds(userId: string, sectionId: string, subscriptionIds: string[]) {
-  deleteSectionFeedsQuery.runSync(db, { sectionId });
+async function setFeeds(db: AppDb, userId: string, sectionId: string, subscriptionIds: string[]) {
+  await deleteSectionFeedsQuery.run(db, { sectionId });
 
   const uniqueIds = [...new Set(subscriptionIds)];
   for (const subscriptionId of uniqueIds) {
-    const owned = subscriptionOwnedByUserQuery.runSync(db, { userId, subscriptionId });
+    const owned = await subscriptionOwnedByUserQuery.run(db, { userId, subscriptionId });
     if (owned) {
-      insertSectionFeedQuery.runSync(db, { sectionId, subscriptionId });
+      await insertSectionFeedQuery.run(db, { sectionId, subscriptionId });
     }
   }
 }

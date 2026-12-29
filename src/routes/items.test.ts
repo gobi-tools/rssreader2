@@ -14,7 +14,7 @@ import {
   seedSubscription,
   signIn,
 } from "./test-fixtures.js";
-import { itemsRoute } from "./items.js";
+import { itemsRoute } from "./web.js";
 import type { AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);
@@ -79,6 +79,17 @@ describe("itemsRoute", () => {
       signIn();
       const res = await get("/items/nope/open");
       assert.equal(res.status, 404);
+    });
+
+    test("an item with a non-http(s) URL is refused and not marked read", async () => {
+      const userId = signIn();
+      const feedId = seedFeed("https://unsafe.example/rss", "Feed");
+      seedSubscription(userId, feedId);
+      const itemId = seedItem(feedId, { url: "javascript:alert(1)" });
+
+      const res = await get(`/items/${itemId}/open`);
+      assert.equal(res.status, 404);
+      assert.equal(readsOf(itemId).length, 0);
     });
 
     test("an item behind another user's subscription is a 404", async () => {

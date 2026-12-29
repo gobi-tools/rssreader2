@@ -21,7 +21,7 @@ import {
   setFeedSiteUrl,
   signIn,
 } from "./test-fixtures.js";
-import { feedsRoutes } from "./feeds.js";
+import { feedsRoutes } from "./web.js";
 import type { AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);
@@ -217,6 +217,19 @@ describe("feedsRoutes", () => {
       assert.equal(res.status, 200);
       const html = await res.text();
       assert.ok(html.includes('href="https://withsite.example"'));
+    });
+
+    test("an unsafe stored site URL falls back to the feed URL", async () => {
+      const userId = signIn();
+      const feedId = seedFeed("https://safe.example/rss", "Unsafe Site Feed");
+      setFeedSiteUrl(feedId, "javascript:alert(1)");
+      const subId = seedSubscription(userId, feedId);
+
+      const res = await get(`/feeds/subscription/${subId}`);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.ok(!html.includes('href="javascript:'));
+      assert.ok(html.includes('href="https://safe.example/rss"'));
     });
 
     test("a feed with no items says so", async () => {

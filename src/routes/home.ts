@@ -1,11 +1,15 @@
 import { Hono } from "hono";
-import { requireAuth, type AuthedEnv } from "../middleware/session.js";
+import type { AppDeps, AppEnv } from "../app-factory.js";
 import { listSections } from "../sections.js";
-import r from '../frontend/react-srv.js';
-import Home from "../frontend/pages/Home.js";
 
-export const homeRoutes = new Hono<AuthedEnv>()
-  .get('/', requireAuth, async (c) => {
-      const sections = await listSections(c.var.user.id);
-      return c.html(r.render(Home, { title: "Home", sections }));
+export function createHomeRoutes(deps: AppDeps) {
+  const routes = new Hono<AppEnv>();
+
+  routes.get("/", deps.requireAuth, async (c) => {
+    const sections = await listSections(deps.db, c.var.user!.id);
+    return deps.render(c, "Home", { title: "Home", sections });
   });
+
+  return routes;
+}
+

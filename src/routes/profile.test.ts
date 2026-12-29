@@ -5,7 +5,7 @@ import { Hono } from "hono";
 // Import order matters: fixtures point DATABASE_URL at a temp file
 // before anything below (profile -> db) opens it.
 import { authed, cleanup, signIn } from "./test-fixtures.js";
-import { profileRoutes } from "./profile.js";
+import { profileRoutes } from "./web.js";
 import type { AuthedEnv } from "../middleware/session.js";
 
 after(cleanup);

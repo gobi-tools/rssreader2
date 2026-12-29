@@ -45,7 +45,7 @@ export default function Feed({ feed, items }: FeedProps) {
             <div className={'header'}>
               <hgroup>
                 <h1>{feed.title}</h1>
-                <a className={'word-break'} href={feed.siteUrl ?? feed.url} target={'_blank'}>{getHostname(feed.url)}</a>
+                <a className={'word-break'} href={feed.siteUrl ?? feed.url} target={'_blank'} rel={'noopener noreferrer'}>{getHostname(feed.url)}</a>
               </hgroup>
               {feed.lastError && (
                 <p className={'error'}>Last fetch failed: {feed.lastError}</p>

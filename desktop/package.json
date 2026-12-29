@@ -1,0 +1,25 @@
+{
+  "name": "rssfolio-desktop",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "CI=true tauri build",
+    "web:dev": "vite",
+    "web:build": "vite build",
+    "typecheck": "tsc --noEmit --runExternalCode",
+    "icons": "npx tauri icon ../res/icon-512.png"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "preact": "^11.0.2",
+    "reylo": "^0.13.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@tauri-apps/cli": "^2.13.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
