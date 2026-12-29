@@ -1,0 +1,76 @@
+# syntax=docker/dockerfile:1
+#
+# Build the RSS Folio desktop bundles for Linux ARM64. Run on an x86_64
+# host with Docker buildx + QEMU binfmt registered for arm64:
+#
+#   ./scripts/release-desktop-arm64.sh 0.0.45
+#
+FROM rust:1.98.1-trixie AS rust
+
+FROM node:24-trixie-slim AS build
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV APPIMAGE_EXTRACT_AND_RUN=1
+
+# Some container DNS setups return IPv6 first even when IPv6 is unavailable.
+RUN printf 'Acquire::ForceIPv4 "true";\n' > /etc/apt/apt.conf.d/99force-ipv4 \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        curl \
+        file \
+        libayatana-appindicator3-dev \
+        libgtk-3-dev \
+        libssl-dev \
+        libwebkit2gtk-4.1-dev \
+        libxdo-dev \
+        librsvg2-dev \
+        patchelf \
+        pkg-config \
+        wget \
+        xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=rust /usr/local/cargo /usr/local/cargo
+COPY --from=rust /usr/local/rustup /usr/local/rustup
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+
+COPY desktop/package.json desktop/package-lock.json ./desktop/
+RUN --mount=type=cache,target=/root/.npm cd desktop && npm ci
+
+COPY tsconfig.json .reylo.yaml ./
+COPY src ./src
+COPY res ./res
+COPY reylo ./reylo
+COPY scripts ./scripts
+COPY desktop/index.html desktop/tsconfig.json desktop/vite.config.ts ./desktop/
+COPY desktop/src ./desktop/src
+COPY desktop/src-tauri ./desktop/src-tauri
+
+ARG VERSION
+RUN --mount=type=cache,id=rssfolio-arm64-cargo-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=rssfolio-arm64-cargo-git,target=/usr/local/cargo/git \
+    --mount=type=cache,id=rssfolio-arm64-target,target=/app/desktop/src-tauri/target \
+    rm -rf desktop/src-tauri/target/release/bundle \
+    && npm run db:schema \
+    && cd desktop \
+    && CI=true npx tauri build --config "{\"version\":\"${VERSION}\"}" --bundles deb,rpm,pacman,appimage \
+    && mkdir -p /out \
+    && find src-tauri/target/release/bundle -maxdepth 2 -type f \
+        \( -name "*_${VERSION}_*.deb" \
+        -o -name "*-${VERSION}-*.rpm" \
+        -o -name "*_${VERSION}_*.AppImage" \
+        -o -name "*_${VERSION}_*.tar.gz" \) \
+        -exec cp -a {} /out/ \; \
+    && cp src-tauri/target/release/bundle/pacman/PKGBUILD src-tauri/target/release/bundle/pacman/.SRCINFO /out/
+
+FROM scratch AS export
+COPY --from=build /out /
