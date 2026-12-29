@@ -116,4 +116,29 @@ describe("fetchFeed", () => {
       "rejected from the header alone, before the body is read",
     );
   });
+
+  test("unsafe link schemes are dropped and relative links are resolved", async () => {
+    respondWith(
+      JSON.stringify({
+        version: "https://jsonfeed.org/version/1.1",
+        title: "Unsafe links",
+        home_page_url: "javascript:alert(1)",
+        items: [
+          { id: "bad-js", url: "javascript:alert(1)", title: "JS" },
+          { id: "bad-data", url: "data:text/html,<script>alert(1)</script>", title: "Data" },
+          { id: "relative", url: "/post", title: "Relative" },
+        ],
+      }),
+    );
+
+    const result = await fetchFeed("https://example.com/feed.json");
+
+    assert.ok(result, "the feed parsed");
+    assert.equal(result.siteUrl, null);
+    assert.deepEqual(
+      result.items.map((item) => item.url),
+      ["https://example.com/post"],
+      "only the safe, resolved link survives",
+    );
+  });
 });

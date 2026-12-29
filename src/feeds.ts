@@ -23,6 +23,7 @@ const defaultHttpFetch: HttpFetcher = async (url, init) => {
   };
 };
 import { isoToDate, isoToNullableDate } from "./db/mappers.js";
+import { resolveHttpUrl } from "./url.js";
 import deleteSubscribedFeedQuery from "./db/queries/feeds/delete_subscribed_feed.sql";
 import getFeedByUrlQuery from "./db/queries/feeds/get_feed_by_url.sql";
 import getSubscribedFeedQuery from "./db/queries/feeds/get_subscribed_feed.sql";
@@ -111,22 +112,25 @@ export async function fetchFeed(
     url: res.url,
     etag: res.headers["etag"] ?? null,
     lastModified: res.headers["last-modified"] ?? null,
-    ...normalize(parsed),
+    ...normalize(parsed, res.url || url),
   };
 }
 
-function normalize(parsed: AnyFeed<string>): Omit<FetchedFeed, 'url' | 'etag' | 'lastModified'> {
+function normalize(
+  parsed: AnyFeed<string>,
+  baseUrl: string,
+): Omit<FetchedFeed, 'url' | 'etag' | 'lastModified'> {
   switch (parsed.format) {
     case 'rss': {
       const f = parsed.feed;
       return {
         format: 'rss',
         title: f.title ?? null,
-        siteUrl: f.link ?? null,
+        siteUrl: resolveHttpUrl(f.link, baseUrl),
         author: f.dc?.creators?.[0] ?? f.itunes?.author ?? null,
         items: compact((f.items ?? []).map((i) => ({
           guid: i.guid?.value ?? i.link,
-          url: i.link,
+          url: resolveHttpUrl(i.link, baseUrl),
           title: i.title,
           author: i.dc?.creators?.[0] ?? personName(i.authors?.[0]),
           publishedAt: i.pubDate ?? i.dc?.dates?.[0],
@@ -140,11 +144,11 @@ function normalize(parsed: AnyFeed<string>): Omit<FetchedFeed, 'url' | 'etag' | 
       return {
         format: 'atom',
         title: f.title?.value ?? null,
-        siteUrl: link(f.links) ?? null,
+        siteUrl: resolveHttpUrl(link(f.links), baseUrl),
         author: f.authors?.[0]?.name ?? null,
         items: compact((f.entries ?? []).map((e) => ({
           guid: e.id,
-          url: link(e.links),
+          url: resolveHttpUrl(link(e.links), baseUrl),
           title: e.title?.value,
           author: e.authors?.[0]?.name,
           publishedAt: e.published ?? e.updated,
@@ -156,11 +160,11 @@ function normalize(parsed: AnyFeed<string>): Omit<FetchedFeed, 'url' | 'etag' | 
       return {
         format: 'rdf',
         title: f.title ?? null,
-        siteUrl: f.link ?? null,
+        siteUrl: resolveHttpUrl(f.link, baseUrl),
         author: f.dc?.creators?.[0] ?? null,
         items: compact((f.items ?? []).map((i) => ({
           guid: i.link,
-          url: i.link,
+          url: resolveHttpUrl(i.link, baseUrl),
           title: i.title,
           author: i.dc?.creators?.[0],
           publishedAt: i.dc?.dates?.[0],
@@ -172,11 +176,11 @@ function normalize(parsed: AnyFeed<string>): Omit<FetchedFeed, 'url' | 'etag' | 
       return {
         format: 'json',
         title: f.title ?? null,
-        siteUrl: f.home_page_url ?? null,
+        siteUrl: resolveHttpUrl(f.home_page_url, baseUrl),
         author: f.authors?.[0]?.name ?? null,
         items: compact((f.items ?? []).map((i) => ({
           guid: i.id,
-          url: i.url ?? i.external_url,
+          url: resolveHttpUrl(i.url ?? i.external_url, baseUrl),
           title: i.title,
           author: i.authors?.[0]?.name,
           publishedAt: i.date_published ?? i.date_modified,
@@ -190,7 +194,7 @@ const personName = (p?: string | { name?: string }) => (typeof p === "string" ? 
 
 type RawItem = {
   guid?: string;
-  url?: string;
+  url?: string | null;
   title?: string;
   author?: string;
   publishedAt?: string;
@@ -281,12 +285,17 @@ export async function subscribe(db: AppDb | undefined = undefined, userId: strin
 export async function listFeeds(db: AppDb | undefined = undefined, userId: string) {
   db ??= await ensureDefaultDb();
   const rows = await listFeedsQuery.run(db, { userId });
-  return rows.map((row) => ({ ...row, isOrphan: Boolean(row.isOrphan) }));
+  return rows.map((row) => ({
+    ...row,
+    siteUrl: resolveHttpUrl(row.siteUrl),
+    isOrphan: Boolean(row.isOrphan),
+  }));
 }
 
 export async function getSubscribedFeed(db: AppDb | undefined = undefined, subscriptionId: string, userId: string) {
   db ??= await ensureDefaultDb();
-  return getSubscribedFeedQuery.run(db, { subscriptionId, userId });
+  const row = await getSubscribedFeedQuery.run(db, { subscriptionId, userId });
+  return row ? { ...row, siteUrl: resolveHttpUrl(row.siteUrl) } : row;
 }
 
 export async function listFeedItems(db: AppDb | undefined = undefined, feedId: string, userId: string, limit = 100) {

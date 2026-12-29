@@ -4,6 +4,7 @@ async function ensureDefaultDb() {
   return defaultDb;
 }
 import { isoToDate, isoToNullableDate } from "./db/mappers.js";
+import { resolveHttpUrl } from "./url.js";
 export type AppDb = Parameters<typeof listSectionItemsQuery.run>[0];
 import getItemForUserQuery from "./db/queries/items/get_item_for_user.sql";
 import insertItemReadQuery from "./db/queries/items/insert_item_read.sql";
@@ -40,8 +41,10 @@ export async function openItem(db: AppDb | undefined = undefined, userId: string
   db ??= await ensureDefaultDb();
   const row = await getItemForUserQuery.run(db, { userId, itemId });
   if (!row) return null;
+  const url = resolveHttpUrl(row.url);
+  if (!url) return null;
   await insertItemReadQuery.run(db, { userId, itemId });
-  return row.url;
+  return url;
 }
 
 export async function markItemsInSectionAsRead(db: AppDb | undefined = undefined, userId: string, sectionId: string) {

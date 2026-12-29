@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Hono } from "hono";
 import { createRoutes } from "../../src/app-factory.js";
 import { refreshFeeds } from "../../src/feeds.js";
+import { resolveHttpUrl } from "../../src/url.js";
 import { db, migrate } from "./db.js";
 import Home from "../../src/frontend/pages/Home.js";
 import Feeds from "../../src/frontend/pages/Feeds.js";
@@ -91,12 +92,16 @@ let visits = 0;
 
 async function visit(url: string, init?: RequestInit, push = true): Promise<void> {
   const response = await app.request(url, init);
-  const location = response.headers.get("location");
-  if (location?.startsWith("http://") || location?.startsWith("https://")) {
-    await invoke("open_external", { url: location });
+  const redirect = response.headers.get("location");
+  if (redirect) {
+    if (redirect.startsWith("/") && !redirect.startsWith("//")) {
+      return visit(redirect, undefined, push);
+    }
+    const externalUrl = resolveHttpUrl(redirect, window.location.href);
+    if (!externalUrl) throw new Error(`Blocked redirect: ${redirect}`);
+    await invoke("open_external", { url: externalUrl });
     return;
   }
-  if (location) return visit(location, undefined, push);
   if (!response.ok && response.status !== 422) {
     throw new Error(`${url}: ${response.status}`);
   }
@@ -129,14 +134,16 @@ const showError = (error: unknown) => {
 document.addEventListener("click", (event) => {
   const anchor = (event.target as Element).closest("a");
   const href = anchor?.getAttribute("href");
-  if (href?.startsWith("http://") || href?.startsWith("https://")) {
+  if (!href) return;
+  if (href.startsWith("/") && !href.startsWith("//")) {
     event.preventDefault();
-    invoke("open_external", { url: href }).catch(showError);
+    visit(href).catch(showError);
     return;
   }
-  if (!href?.startsWith("/")) return;
   event.preventDefault();
-  visit(href).catch(showError);
+  const externalUrl = resolveHttpUrl(href, window.location.href);
+  if (!externalUrl) return;
+  invoke("open_external", { url: externalUrl }).catch(showError);
 });
 
 document.addEventListener("submit", (event) => {
