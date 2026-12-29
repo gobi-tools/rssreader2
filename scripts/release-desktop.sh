@@ -5,11 +5,14 @@
 #
 # Usage:
 #   ./scripts/release-desktop.sh              # version from desktop/package.json
-#   ./scripts/release-desktop.sh 0.2.0        # explicit version label
+#   ./scripts/release-desktop.sh 0.2.0        # explicit release version
+#
+# The version is injected into the Tauri build, so the bundle filenames and
+# package metadata match the release directory.
 #
 # Output:
 #   release/desktop/<version>/
-#     *.deb, *.rpm, *.AppImage, *.tar.gz, PKGBUILD, .SRCINFO, SHA256SUMS
+#     *.deb, *.rpm, *.AppImage, *.pkg.tar.zst, *.tar.gz, PKGBUILD, .SRCINFO, SHA256SUMS
 #
 set -euo pipefail
 
@@ -17,28 +20,61 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 VERSION="${1:-$(node -p "require('./desktop/package.json').version")}"
+if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){2}([-+][0-9A-Za-z.-]+)?$ ]]; then
+  echo "ERROR: version must be a semver like 0.0.45 or 1.2.3-rc1 (got: $VERSION)" >&2
+  exit 1
+fi
+
 OUT_DIR="$ROOT/release/desktop/$VERSION"
 BUNDLE_DIR="$ROOT/desktop/src-tauri/target/release/bundle"
+PRODUCT_NAME="$(node -p "require('./desktop/src-tauri/tauri.conf.json').productName")"
 
 echo "Building desktop release ${VERSION} ..."
 cd "$ROOT/desktop"
 npm run typecheck
-npm run build
+CI=true npx tauri build --config "{\"version\":\"${VERSION}\"}"
 
+cd "$ROOT"
+rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
-# Copy the generated Linux bundle artifacts, not the whole target tree.
-find "$BUNDLE_DIR" -type f \( \
-  -name '*.deb' -o \
-  -name '*.rpm' -o \
-  -name '*.AppImage' -o \
-  -name '*.tar.gz' -o \
-  -name 'PKGBUILD' -o \
-  -name '.SRCINFO' \
-\) -print0 | while IFS= read -r -d '' file; do
-  cp -a "$file" "$OUT_DIR/"
-done
+
+copy_artifact() {
+  if [ -f "$1" ]; then
+    cp -a "$1" "$OUT_DIR/"
+  else
+    echo "WARN: expected bundle not found: $1" >&2
+  fi
+}
+
+copy_artifact "$BUNDLE_DIR/deb/${PRODUCT_NAME}_${VERSION}_amd64.deb"
+copy_artifact "$BUNDLE_DIR/rpm/${PRODUCT_NAME}-${VERSION}-1.x86_64.rpm"
+copy_artifact "$BUNDLE_DIR/appimage/${PRODUCT_NAME}_${VERSION}_amd64.AppImage"
+copy_artifact "$BUNDLE_DIR/pacman/${PRODUCT_NAME}_${VERSION}_x86_64.tar.gz"
+copy_artifact "$BUNDLE_DIR/pacman/PKGBUILD"
+copy_artifact "$BUNDLE_DIR/pacman/.SRCINFO"
 
 chmod +x "$OUT_DIR"/*.AppImage 2>/dev/null || true
+
+# Tauri's pacman output is an AUR-style source bundle (PKGBUILD + tarball),
+# not an installable pacman package. Build it with makepkg so the release
+# also contains a .pkg.tar.zst that `pacman -U` can install directly.
+if command -v makepkg >/dev/null 2>&1 \
+  && [ -f "$OUT_DIR/PKGBUILD" ] \
+  && [ -f "$OUT_DIR/.SRCINFO" ] \
+  && [ -f "$OUT_DIR/${PRODUCT_NAME}_${VERSION}_x86_64.tar.gz" ]; then
+  PACMAN_DIR="$(mktemp -d)"
+  trap 'rm -rf "$PACMAN_DIR"' EXIT
+  cp -a "$OUT_DIR/PKGBUILD" "$OUT_DIR/.SRCINFO" "$OUT_DIR/${PRODUCT_NAME}_${VERSION}_x86_64.tar.gz" "$PACMAN_DIR/"
+  (
+    cd "$PACMAN_DIR"
+    makepkg --nodeps --force >/dev/null
+  )
+  cp -a "$PACMAN_DIR"/*.pkg.tar.zst "$OUT_DIR/"
+  rm -rf "$PACMAN_DIR"
+  trap - EXIT
+else
+  echo "Note: makepkg not available or pacman bundle missing; skipped .pkg.tar.zst." >&2
+fi
 
 (
   cd "$OUT_DIR"
