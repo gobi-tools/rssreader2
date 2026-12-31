@@ -4,12 +4,13 @@
 # buildx + QEMU user emulation.
 #
 # Usage:
-#   ./scripts/release-desktop-arm64.sh              # version from desktop/package.json
-#   ./scripts/release-desktop-arm64.sh 0.0.45       # explicit release version
+#   ./scripts/release-desktop-linux-arm64.sh              # version from desktop/package.json
+#   ./scripts/release-desktop-linux-arm64.sh 0.0.45       # explicit release version
 #
 # Output:
-#   release/desktop/<version>/arm64/
-#     *.deb, *.rpm, *.AppImage, *.pkg.tar.zst, *.tar.gz, PKGBUILD, .SRCINFO, SHA256SUMS
+#   release/desktop/linux/arm64/<version>/
+#     rssfolio-linux-<version>-arm64.{deb,rpm,AppImage,pkg.tar.zst,tar.gz}
+#     PKGBUILD, .SRCINFO, SHA256SUMS
 #
 set -euo pipefail
 
@@ -22,7 +23,8 @@ if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){2}([-+][0-9A-Za-z.-]+)?$ ]]; then
   exit 1
 fi
 
-OUT_DIR="$ROOT/release/desktop/$VERSION/arm64"
+OUT_DIR="$ROOT/release/desktop/linux/arm64/$VERSION"
+RELEASE_PREFIX="rssfolio-linux-${VERSION}-arm64"
 PRODUCT_NAME="$(node -p "require('./desktop/src-tauri/tauri.conf.json').productName")"
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -94,11 +96,29 @@ docker buildx build \
   -f desktop/Dockerfile.arm64 \
   .
 
+rename_glob() {
+  local pattern="$1" target="$2"
+  local matches=()
+  while IFS= read -r -d '' match; do
+    matches+=("$match")
+  done < <(find "$OUT_DIR" -maxdepth 1 -type f -name "$pattern" -print0)
+
+  if [ "${#matches[@]}" -eq 1 ]; then
+    mv -f "${matches[0]}" "$OUT_DIR/$target"
+  else
+    echo "WARN: expected exactly one artifact matching '$pattern' in $OUT_DIR, found ${#matches[@]}" >&2
+  fi
+}
+
 # Tauri's pacman output is an AUR-style source bundle. Package the ARM64
 # tarball into a .pkg.tar.zst on the host with cross-arch metadata.
 shopt -s nullglob
 TARBALLS=("$OUT_DIR/${PRODUCT_NAME}_${VERSION}_"*.tar.gz)
 shopt -u nullglob
+TARBALL_SOURCE=""
+if [ "${#TARBALLS[@]}" -eq 1 ]; then
+  TARBALL_SOURCE="$(basename "${TARBALLS[0]}")"
+fi
 
 if command -v makepkg >/dev/null 2>&1 \
   && [ "${#TARBALLS[@]}" -eq 1 ] \
@@ -111,11 +131,20 @@ if command -v makepkg >/dev/null 2>&1 \
     cd "$PACMAN_DIR"
     CARCH=aarch64 makepkg --nodeps --force >/dev/null
   )
-  cp -a "$PACMAN_DIR"/*.pkg.tar.zst "$OUT_DIR/"
+  cp -a "$PACMAN_DIR"/*.pkg.tar.zst "$OUT_DIR/${RELEASE_PREFIX}.pkg.tar.zst"
   rm -rf "$PACMAN_DIR"
   trap - EXIT
 else
   echo "Note: makepkg not available or pacman bundle missing; skipped .pkg.tar.zst." >&2
+fi
+
+rename_glob "${PRODUCT_NAME}_${VERSION}_*.deb" "${RELEASE_PREFIX}.deb"
+rename_glob "${PRODUCT_NAME}-${VERSION}-*.rpm" "${RELEASE_PREFIX}.rpm"
+rename_glob "${PRODUCT_NAME}_${VERSION}_*.AppImage" "${RELEASE_PREFIX}.AppImage"
+TARBALL_TARGET="${RELEASE_PREFIX}.tar.gz"
+rename_glob "${PRODUCT_NAME}_${VERSION}_*.tar.gz" "$TARBALL_TARGET"
+if [ -n "$TARBALL_SOURCE" ] && [ -f "$OUT_DIR/PKGBUILD" ] && [ -f "$OUT_DIR/.SRCINFO" ]; then
+  sed -i "s|${TARBALL_SOURCE}|${TARBALL_TARGET}|g" "$OUT_DIR/PKGBUILD" "$OUT_DIR/.SRCINFO"
 fi
 
 chmod +x "$OUT_DIR"/*.AppImage 2>/dev/null || true
@@ -128,5 +157,5 @@ chmod +x "$OUT_DIR"/*.AppImage 2>/dev/null || true
 )
 
 echo
-echo "Desktop ARM64 release ready: release/desktop/${VERSION}/arm64/"
+echo "Desktop ARM64 release ready: release/desktop/linux/arm64/${VERSION}/"
 find "$OUT_DIR" -maxdepth 1 -type f -printf '  %f\n' | sort

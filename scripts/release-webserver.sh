@@ -4,10 +4,10 @@
 # run the app, EXCEPT the data folder (the production database stays here).
 #
 # Usage:
-#   ./scripts/release.sh              # release named after git + date
-#   ./scripts/release.sh 1.4.0        # release named 1.4.0
+#   ./scripts/release-webserver.sh              # release named after git + date
+#   ./scripts/release-webserver.sh 1.4.0        # release named 1.4.0
 #
-# Output: release/rssreader2-<name>.zip
+# Output: release/webserver/rssfolio-<name>.zip
 
 set -euo pipefail
 
@@ -67,12 +67,12 @@ for p in "${PATHS[@]}"; do
   esac
 done
 
-OUT_DIR="$ROOT/release"
+OUT_DIR="$ROOT/release/webserver"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
 # Stage into a top-level folder so unzip doesn't scatter files around.
-BUNDLE="rssreader2-${NAME}"
+BUNDLE="rssfolio-${NAME}"
 mkdir -p "$STAGE/$BUNDLE" "$OUT_DIR"
 
 echo "Staging release ${BUNDLE} ..."
@@ -99,6 +99,6 @@ echo "Zipping -> $ZIP"
 
 SIZE="$(du -h "$ZIP" | cut -f1)"
 echo
-echo "Release ready: release/${BUNDLE}.zip (${SIZE})"
-echo "Upload with:   scp release/${BUNDLE}.zip user@server:/path/to/dest/"
+echo "Release ready: release/webserver/${BUNDLE}.zip (${SIZE})"
+echo "Upload with:   scp release/webserver/${BUNDLE}.zip user@server:/path/to/dest/"
 echo "Then on server: unzip ${BUNDLE}.zip -d /path/to/dest/"

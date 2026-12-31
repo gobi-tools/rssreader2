@@ -8,8 +8,9 @@
 #   ./scripts/release-desktop-windows.sh 0.0.45       # explicit release version
 #
 # Output:
-#   release/desktop/<version>/windows/
-#     RSS Folio_<version>_x64-setup.exe, rssfolio-desktop.exe, SHA256SUMS
+#   release/desktop/windows/<version>/
+#     rssfolio-windows-<version>-x86_64-setup.exe,
+#     rssfolio-windows-<version>-x86_64-portable.exe, SHA256SUMS
 #
 set -euo pipefail
 
@@ -22,7 +23,8 @@ if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){2}([-+][0-9A-Za-z.-]+)?$ ]]; then
   exit 1
 fi
 
-OUT_DIR="$ROOT/release/desktop/$VERSION/windows"
+OUT_DIR="$ROOT/release/desktop/windows/$VERSION"
+RELEASE_PREFIX="rssfolio-windows-${VERSION}-x86_64"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "ERROR: docker is required for Windows cross-builds." >&2
@@ -56,6 +58,9 @@ if [ "${#INSTALLERS[@]}" -ne 1 ] || [ "${#PORTABLES[@]}" -ne 1 ]; then
   exit 1
 fi
 
+mv -f "${INSTALLERS[0]}" "$OUT_DIR/${RELEASE_PREFIX}-setup.exe"
+mv -f "${PORTABLES[0]}" "$OUT_DIR/${RELEASE_PREFIX}-portable.exe"
+
 (
   cd "$OUT_DIR"
   find . -maxdepth 1 -type f ! -name 'SHA256SUMS' -print0 \
@@ -64,5 +69,5 @@ fi
 )
 
 echo
-echo "Desktop Windows release ready: release/desktop/${VERSION}/windows/"
+echo "Desktop Windows release ready: release/desktop/windows/${VERSION}/"
 find "$OUT_DIR" -maxdepth 1 -type f -printf '  %f\n' | sort

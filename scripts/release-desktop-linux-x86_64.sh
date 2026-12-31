@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 #
-# Build the Tauri desktop app and copy its versioned Linux bundles into
-# release/desktop/<version>/.
+# Build the Tauri desktop app and copy its versioned Linux x86_64 bundles into
+# release/desktop/linux/x86_64/<version>/.
 #
 # Usage:
-#   ./scripts/release-desktop.sh              # version from desktop/package.json
-#   ./scripts/release-desktop.sh 0.2.0        # explicit release version
+#   ./scripts/release-desktop-linux-x86_64.sh              # version from desktop/package.json
+#   ./scripts/release-desktop-linux-x86_64.sh 0.2.0        # explicit release version
 #
 # The version is injected into the Tauri build, so the bundle filenames and
 # package metadata match the release directory.
 #
 # Output:
-#   release/desktop/<version>/
-#     *.deb, *.rpm, *.AppImage, *.pkg.tar.zst, *.tar.gz, PKGBUILD, .SRCINFO, SHA256SUMS
+#   release/desktop/linux/x86_64/<version>/
+#     rssfolio-linux-<version>-x86_64.{deb,rpm,AppImage,pkg.tar.zst,tar.gz}
+#     PKGBUILD, .SRCINFO, SHA256SUMS
 #
 set -euo pipefail
 
@@ -25,7 +26,8 @@ if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){2}([-+][0-9A-Za-z.-]+)?$ ]]; then
   exit 1
 fi
 
-OUT_DIR="$ROOT/release/desktop/$VERSION"
+OUT_DIR="$ROOT/release/desktop/linux/x86_64/$VERSION"
+RELEASE_PREFIX="rssfolio-linux-${VERSION}-x86_64"
 BUNDLE_DIR="$ROOT/desktop/src-tauri/target/release/bundle"
 PRODUCT_NAME="$(node -p "require('./desktop/src-tauri/tauri.conf.json').productName")"
 
@@ -43,6 +45,12 @@ copy_artifact() {
     cp -a "$1" "$OUT_DIR/"
   else
     echo "WARN: expected bundle not found: $1" >&2
+  fi
+}
+
+rename_artifact() {
+  if [ -f "$1" ]; then
+    mv -f "$1" "$2"
   fi
 }
 
@@ -69,11 +77,21 @@ if command -v makepkg >/dev/null 2>&1 \
     cd "$PACMAN_DIR"
     makepkg --nodeps --force >/dev/null
   )
-  cp -a "$PACMAN_DIR"/*.pkg.tar.zst "$OUT_DIR/"
+  cp -a "$PACMAN_DIR"/*.pkg.tar.zst "$OUT_DIR/${RELEASE_PREFIX}.pkg.tar.zst"
   rm -rf "$PACMAN_DIR"
   trap - EXIT
 else
   echo "Note: makepkg not available or pacman bundle missing; skipped .pkg.tar.zst." >&2
+fi
+
+TARBALL_SOURCE="${PRODUCT_NAME}_${VERSION}_x86_64.tar.gz"
+TARBALL_TARGET="${RELEASE_PREFIX}.tar.gz"
+rename_artifact "$OUT_DIR/${PRODUCT_NAME}_${VERSION}_amd64.deb" "$OUT_DIR/${RELEASE_PREFIX}.deb"
+rename_artifact "$OUT_DIR/${PRODUCT_NAME}-${VERSION}-1.x86_64.rpm" "$OUT_DIR/${RELEASE_PREFIX}.rpm"
+rename_artifact "$OUT_DIR/${PRODUCT_NAME}_${VERSION}_amd64.AppImage" "$OUT_DIR/${RELEASE_PREFIX}.AppImage"
+rename_artifact "$OUT_DIR/$TARBALL_SOURCE" "$OUT_DIR/$TARBALL_TARGET"
+if [ -f "$OUT_DIR/$TARBALL_TARGET" ] && [ -f "$OUT_DIR/PKGBUILD" ] && [ -f "$OUT_DIR/.SRCINFO" ]; then
+  sed -i "s|${TARBALL_SOURCE}|${TARBALL_TARGET}|g" "$OUT_DIR/PKGBUILD" "$OUT_DIR/.SRCINFO"
 fi
 
 (
@@ -84,5 +102,5 @@ fi
 )
 
 echo
-echo "Desktop release ready: release/desktop/${VERSION}/"
+echo "Desktop x86_64 release ready: release/desktop/linux/x86_64/${VERSION}/"
 find "$OUT_DIR" -maxdepth 1 -type f -printf '  %f\n' | sort
