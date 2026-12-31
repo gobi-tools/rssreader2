@@ -36,3 +36,23 @@ hgroup.presentation {
 .small-margin-bottom {
   margin-bottom: var(--space-xs);
 }
+
+.carousel-border {
+  border: 2px solid var(--color-borders);
+}
+
+.hide-light-mode {
+  display: none;
+}
+
+.hide-dark-mode {}
+
+@media (prefers-color-scheme: dark) {
+  .hide-light-mode {
+    display: block;
+  }
+
+  .hide-dark-mode {
+    display: none;
+  }
+}
